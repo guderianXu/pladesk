@@ -10,6 +10,23 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+option(REMOTE_PASSWORD_TESTS_ONLY "Test the Linux password module without FreeRDP" OFF)
+option(REMOTE_CORE_TESTS_ONLY "Build portable Qt Core tests without desktop or RDP SDKs" OFF)
+if(REMOTE_CORE_TESTS_ONLY)
+    find_package(Qt6 6.4 REQUIRED COMPONENTS Core Test)
+    enable_testing()
+    include(cmake/CoreTests.cmake)
+    return()
+endif()
+
+if(REMOTE_PASSWORD_TESTS_ONLY)
+    find_package(Qt6 6.4 REQUIRED COMPONENTS Core Test)
+    enable_testing()
+    include(cmake/PasswordManager.cmake)
+    include(cmake/PasswordTests.cmake)
+    return()
+endif()
+
 if(ANDROID)
     set(REMOTE_BUILD_TESTS_DEFAULT OFF)
 else()
@@ -152,13 +169,7 @@ if(Qt6_VERSION VERSION_GREATER_EQUAL 6.8)
     # the same component lookup rules as Linux and Android.
     qt_policy(SET QTP0004 NEW)
 endif()
-if(ANDROID AND REMOTE_FREERDP_ROOT)
-    find_package(Qt6Keychain 0.14 REQUIRED NO_DEFAULT_PATH PATHS
-        "${REMOTE_FREERDP_ROOT}/lib/cmake/Qt6Keychain"
-        "${REMOTE_FREERDP_ROOT}/lib64/cmake/Qt6Keychain")
-else()
-    find_package(Qt6Keychain 0.14 REQUIRED)
-endif()
+include(cmake/PasswordManager.cmake)
 if(REMOTE_FREERDP_ROOT)
     find_package(WinPR 3 REQUIRED NO_DEFAULT_PATH PATHS
         "${REMOTE_FREERDP_ROOT}/lib/cmake/WinPR3"
@@ -347,8 +358,19 @@ set(REMOTE_AGENT_MEDIA_SOURCES
     src/agent/AgentRemoteRuntime.cpp src/agent/AgentRemoteRuntime.h
 )
 
+option(REMOTE_PLANUX_DESKTOP "Use the native Planux RDP desktop shell" OFF)
+if(REMOTE_PLANUX_DESKTOP)
+    if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NOT EXISTS "${PLANUX_QT_COMMON_DIR}/CMakeLists.txt")
+        message(FATAL_ERROR "Planux desktop requires Linux and PLANUX_QT_COMMON_DIR")
+    endif()
+    find_package(Qt6GuiPrivate REQUIRED)
+    set(REMOTE_APP_MAIN src/planux-main.cpp)
+else()
+    set(REMOTE_APP_MAIN src/main.cpp)
+endif()
+
 set(REMOTE_APP_SOURCES
-    src/main.cpp
+    ${REMOTE_APP_MAIN}
     src/config/ServerConfiguration.cpp
     src/config/ServerConfiguration.h
     src/update/UpdateController.cpp
@@ -437,7 +459,14 @@ set(REMOTE_APP_SOURCES
 if(UNIX AND NOT APPLE AND NOT ANDROID)
     # Linux deployment uses Qt's recursive QML import scanner. Give the target
     # a source directory that cannot contain build trees or old release files.
-    add_subdirectory(cmake/pladesk-app)
+    if(REMOTE_PLANUX_DESKTOP)
+        # Qt 6.12 collects metatypes alongside the QML module for system builds.
+        qt_add_executable(pladesk MANUAL_FINALIZATION)
+        add_subdirectory("${PLANUX_QT_COMMON_DIR}" planux-qt-common EXCLUDE_FROM_ALL)
+        target_link_libraries(pladesk PRIVATE Planux::FileDialogs)
+    else()
+        add_subdirectory(cmake/pladesk-app)
+    endif()
     target_sources(pladesk PRIVATE ${REMOTE_APP_SOURCES})
     # The PlaDesk module itself is still generated at the top-level build
     # directory, so qmllint needs that explicit import root after isolation.
@@ -677,7 +706,7 @@ if(WIN32)
         UNICODE _UNICODE WIN32_LEAN_AND_MEAN REMOTE_HAS_SECURE_DESKTOP_BRIDGE=1
         REMOTE_APP_VERSION="${PROJECT_VERSION}")
     target_link_libraries(pladesk-agent-host PRIVATE
-        Qt6::Core Qt6::Gui Qt6::Network Qt6Keychain::Qt6Keychain
+        Qt6::Core Qt6::Gui Qt6::Network remote_password_manager
         remote_agent_crypto winpr d3d11 dxgi wtsapi32 advapi32 shell32 userenv
         ole32 uuid winmm)
     target_compile_definitions(pladesk-agent-host PRIVATE REMOTE_HAS_VIGEM_GAMEPAD=1)
@@ -728,7 +757,7 @@ target_link_libraries(pladesk PRIVATE
     Qt6::Quick
     Qt6::QuickControls2
     Qt6::QuickDialogs2
-    Qt6Keychain::Qt6Keychain
+    remote_password_manager
     remote_agent_crypto
     freerdp
     freerdp-client
@@ -832,9 +861,7 @@ else()
     target_compile_options(pladesk PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
-# The executable is created in an isolated source directory so Qt's deployment
-# scanner cannot recursively treat build trees and old packages as application
-# QML. Finalize only after every platform-specific property has been attached.
+# Finalize only after every platform-specific property has been attached.
 if(UNIX AND NOT APPLE AND NOT ANDROID)
     qt_finalize_executable(pladesk)
 endif()
@@ -919,6 +946,8 @@ if(REMOTE_BUILD_TESTS)
         endif()
     endfunction()
     find_package(Qt6 6.4 REQUIRED COMPONENTS Test)
+    include(cmake/PasswordTests.cmake)
+    include(cmake/CoreTests.cmake)
 
     qt_add_executable(remote_fullscreen_tests
         tests/tst_fullscreen.cpp
@@ -1054,7 +1083,7 @@ target_compile_definitions(remote_fullscreen_tests PRIVATE
     function(remote_configure_agent_test target)
         target_include_directories(${target} PRIVATE src src/agent protocol/cpp)
         target_link_libraries(${target} PRIVATE
-            Qt6::Core Qt6::Gui Qt6::Network Qt6::Test Qt6Keychain::Qt6Keychain
+            Qt6::Core Qt6::Gui Qt6::Network Qt6::Test remote_password_manager
             remote_agent_crypto)
         if(TARGET LibDataChannel::LibDataChannel)
             target_compile_definitions(${target} PRIVATE REMOTE_HAS_LIBDATACHANNEL=1)
@@ -1498,24 +1527,6 @@ target_compile_definitions(remote_fullscreen_tests PRIVATE
     target_link_libraries(remote_profile_tests PRIVATE Qt6::Core Qt6::Test)
     add_test(NAME remote_profile_tests COMMAND remote_profile_tests)
 
-    qt_add_executable(remote_frame_geometry_tests
-        tests/tst_remoteframegeometry.cpp
-        src/render/RemoteFrameGeometry.cpp
-        src/render/RemoteFrameGeometry.h
-    )
-    target_include_directories(remote_frame_geometry_tests PRIVATE src)
-    target_link_libraries(remote_frame_geometry_tests PRIVATE Qt6::Core Qt6::Test)
-    add_test(NAME remote_frame_geometry_tests COMMAND remote_frame_geometry_tests)
-
-    qt_add_executable(remote_mobile_pointer_tests
-        tests/tst_mobilepointergesture.cpp
-        src/render/MobilePointerGesture.cpp
-        src/render/MobilePointerGesture.h
-    )
-    target_include_directories(remote_mobile_pointer_tests PRIVATE src)
-    target_link_libraries(remote_mobile_pointer_tests PRIVATE Qt6::Core Qt6::Test)
-    add_test(NAME remote_mobile_pointer_tests COMMAND remote_mobile_pointer_tests)
-
     qt_add_executable(remote_mobile_ui_contract_tests
         tests/tst_mobileuicontract.cpp
     )
@@ -1628,7 +1639,7 @@ target_compile_definitions(remote_fullscreen_tests PRIVATE
         Qt6::Qml
         Qt6::Quick
         Qt6::Test
-        Qt6Keychain::Qt6Keychain
+        remote_password_manager
         freerdp
         freerdp-client
         winpr
@@ -1663,24 +1674,6 @@ target_compile_definitions(remote_fullscreen_tests PRIVATE
     set_tests_properties(remote_frame_item_tests PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-    qt_add_executable(remote_frame_pacer_tests
-        tests/tst_framepacer.cpp
-        src/core/FramePacer.cpp
-        src/core/FramePacer.h
-    )
-    target_include_directories(remote_frame_pacer_tests PRIVATE src)
-    target_link_libraries(remote_frame_pacer_tests PRIVATE Qt6::Core Qt6::Test)
-    add_test(NAME remote_frame_pacer_tests COMMAND remote_frame_pacer_tests)
-
-    qt_add_executable(remote_clipboard_text_tests
-        tests/tst_clipboardtextcodec.cpp
-        src/core/ClipboardTextCodec.cpp
-        src/core/ClipboardTextCodec.h
-    )
-    target_include_directories(remote_clipboard_text_tests PRIVATE src)
-    target_link_libraries(remote_clipboard_text_tests PRIVATE Qt6::Core Qt6::Test)
-    add_test(NAME remote_clipboard_text_tests COMMAND remote_clipboard_text_tests)
-
     qt_add_executable(remote_clipboard_mime_tests
         tests/tst_clipboardmimecodec.cpp
         src/core/ClipboardMimeCodec.cpp
@@ -1711,33 +1704,6 @@ target_compile_definitions(remote_fullscreen_tests PRIVATE
     add_test(NAME remote_rdp_file_clipboard_tests
         COMMAND remote_rdp_file_clipboard_tests)
 
-    qt_add_executable(remote_network_quality_tests
-        tests/tst_networkqualitymonitor.cpp
-        src/core/NetworkQualityMonitor.cpp
-        src/core/NetworkQualityMonitor.h
-    )
-    target_include_directories(remote_network_quality_tests PRIVATE src)
-    target_link_libraries(remote_network_quality_tests PRIVATE Qt6::Core Qt6::Test)
-    add_test(NAME remote_network_quality_tests COMMAND remote_network_quality_tests)
-
-    qt_add_executable(remote_frame_boundary_tests
-        tests/tst_frameboundarytracker.cpp
-        src/rdp/FrameBoundaryTracker.cpp
-        src/rdp/FrameBoundaryTracker.h
-    )
-    target_include_directories(remote_frame_boundary_tests PRIVATE src)
-    target_link_libraries(remote_frame_boundary_tests PRIVATE Qt6::Core Qt6::Test)
-    add_test(NAME remote_frame_boundary_tests COMMAND remote_frame_boundary_tests)
-
-    qt_add_executable(remote_fallback_frame_tests
-        tests/tst_fallbackframecoalescer.cpp
-        src/rdp/FallbackFrameCoalescer.cpp
-        src/rdp/FallbackFrameCoalescer.h
-    )
-    target_include_directories(remote_fallback_frame_tests PRIVATE src)
-    target_link_libraries(remote_fallback_frame_tests PRIVATE Qt6::Core Qt6::Test)
-    add_test(NAME remote_fallback_frame_tests COMMAND remote_fallback_frame_tests)
-
     qt_add_executable(remote_certificate_trust_tests
         tests/tst_certificatetruststore.cpp
         src/security/CertificateTrustStore.cpp
@@ -1760,14 +1726,6 @@ target_compile_definitions(remote_fullscreen_tests PRIVATE
         freerdp-client
     )
     add_test(NAME remote_freerdp_bootstrap_tests COMMAND remote_freerdp_bootstrap_tests)
-
-    qt_add_executable(remote_reconnect_policy_tests
-        tests/tst_reconnectpolicy.cpp
-        src/rdp/ReconnectPolicy.h
-    )
-    target_include_directories(remote_reconnect_policy_tests PRIVATE src)
-    target_link_libraries(remote_reconnect_policy_tests PRIVATE Qt6::Core Qt6::Test)
-    add_test(NAME remote_reconnect_policy_tests COMMAND remote_reconnect_policy_tests)
 
     qt_add_executable(remote_session_controller_tests
         tests/tst_sessioncontroller.cpp
@@ -1814,7 +1772,7 @@ target_compile_definitions(remote_fullscreen_tests PRIVATE
         Qt6::Gui
         Qt6::Qml
         Qt6::Test
-        Qt6Keychain::Qt6Keychain
+        remote_password_manager
         freerdp
         freerdp-client
         winpr

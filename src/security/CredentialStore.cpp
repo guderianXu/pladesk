@@ -1,6 +1,6 @@
 #include "security/CredentialStore.h"
 
-#include <qt6keychain/keychain.h>
+#include "security/PasswordManager.h"
 
 #include <QMetaObject>
 #include <QUuid>
@@ -29,24 +29,15 @@ void clearBytes(QByteArray &bytes)
     return !uuid.isNull() && uuid.toString(QUuid::WithoutBraces) == profileId;
 }
 
-[[nodiscard]] CredentialStatus mapStatus(QKeychain::Error error)
+CredentialStatus mapStatus(passwords::Status status)
 {
-    switch (error) {
-    case QKeychain::NoError:
-        return CredentialStatus::Ok;
-    case QKeychain::EntryNotFound:
-        return CredentialStatus::NotFound;
-    case QKeychain::AccessDeniedByUser:
-    case QKeychain::AccessDenied:
-        return CredentialStatus::AccessDenied;
-    case QKeychain::NoBackendAvailable:
-    case QKeychain::NotImplemented:
-        return CredentialStatus::Unavailable;
-    case QKeychain::CouldNotDeleteEntry:
-    case QKeychain::OtherError:
-        return CredentialStatus::BackendError;
+    switch (status) {
+    case passwords::Status::Ok: return CredentialStatus::Ok;
+    case passwords::Status::NotFound: return CredentialStatus::NotFound;
+    case passwords::Status::AccessDenied: return CredentialStatus::AccessDenied;
+    case passwords::Status::Unavailable: return CredentialStatus::Unavailable;
+    case passwords::Status::BackendError: return CredentialStatus::BackendError;
     }
-
     return CredentialStatus::BackendError;
 }
 
@@ -106,17 +97,6 @@ void clearBytes(QByteArray &bytes)
             .detail = {}};
 }
 
-[[nodiscard]] CredentialResult resultForJob(const QKeychain::Job &job)
-{
-    const auto status = mapStatus(job.error());
-    const QString backendDetail = job.errorString().trimmed();
-    return {
-        .status = status,
-        .secret = {},
-        .detail = backendDetail.isEmpty() ? defaultDetail(status) : backendDetail,
-    };
-}
-
 template<typename FinishedCallback>
 void postFailure(QObject *context, FinishedCallback callback, const QString &profileId,
                  quint64 operationId, CredentialStatus status, const QString &detail)
@@ -130,13 +110,6 @@ void postFailure(QObject *context, FinishedCallback callback, const QString &pro
         Qt::QueuedConnection);
 }
 
-template<typename Job>
-void configureJob(Job &job, const QString &profileId)
-{
-    job.setKey(profileId);
-    job.setInsecureFallback(false);
-}
-
 } // namespace
 
 CredentialStore::CredentialStore(QObject *parent)
@@ -147,17 +120,17 @@ CredentialStore::CredentialStore(QObject *parent)
 
 CredentialStore::~CredentialStore() = default;
 
-QtKeychainCredentialStore::QtKeychainCredentialStore(QObject *parent)
+SystemCredentialStore::SystemCredentialStore(QObject *parent)
     : CredentialStore(parent)
 {
 }
 
-bool QtKeychainCredentialStore::isAvailable() const
+bool SystemCredentialStore::isAvailable() const
 {
-    return QKeychain::isAvailable();
+    return passwords::isAvailable();
 }
 
-void QtKeychainCredentialStore::read(const QString &profileId,
+void SystemCredentialStore::read(const QString &profileId,
                                      const QByteArray &identityBinding,
                                      quint64 operationId)
 {
@@ -182,19 +155,18 @@ void QtKeychainCredentialStore::read(const QString &profileId,
         return;
     }
 
-    auto *job = new QKeychain::ReadPasswordJob(QString::fromLatin1(kCredentialService), this);
-    configureJob(*job, profileId);
-    connect(job, &QKeychain::Job::finished, this,
-            [this, job, profileId, identityBinding, operationId](QKeychain::Job *) {
-                CredentialResult result = resultForJob(*job);
-                if (result.ok())
-                    result = parsePayload(job->binaryData(), identityBinding);
-                emit readFinished(profileId, operationId, std::move(result));
-            });
-    job->start();
+    passwords::submit(this, passwords::Operation::Read, kCredentialService, profileId, {},
+                      [this, profileId, identityBinding, operationId](passwords::Result reply) {
+        const auto status = mapStatus(reply.status);
+        CredentialResult result{status, {}, defaultDetail(status)};
+        if (result.ok())
+            result = parsePayload(reply.data, identityBinding);
+        clearBytes(reply.data);
+        emit readFinished(profileId, operationId, std::move(result));
+    });
 }
 
-void QtKeychainCredentialStore::write(const QString &profileId,
+void SystemCredentialStore::write(const QString &profileId,
                                       const QByteArray &identityBinding,
                                       const QString &secret,
                                       quint64 operationId)
@@ -226,18 +198,15 @@ void QtKeychainCredentialStore::write(const QString &profileId,
         return;
     }
 
-    auto *job = new QKeychain::WritePasswordJob(QString::fromLatin1(kCredentialService), this);
-    configureJob(*job, profileId);
-    job->setBinaryData(payload);
-    clearBytes(payload);
-    connect(job, &QKeychain::Job::finished, this,
-            [this, job, profileId, operationId](QKeychain::Job *) {
-                emit writeFinished(profileId, operationId, resultForJob(*job));
-            });
-    job->start();
+    passwords::submit(this, passwords::Operation::Write, kCredentialService, profileId, std::move(payload),
+                      [this, profileId, operationId](passwords::Result reply) {
+        const auto status = mapStatus(reply.status);
+        CredentialResult result{status, {}, defaultDetail(status)};
+        emit writeFinished(profileId, operationId, std::move(result));
+    });
 }
 
-void QtKeychainCredentialStore::remove(const QString &profileId, quint64 operationId)
+void SystemCredentialStore::remove(const QString &profileId, quint64 operationId)
 {
     const auto emitResult = [this](const QString &id, quint64 idForOperation,
                                    CredentialResult result) {
@@ -255,13 +224,12 @@ void QtKeychainCredentialStore::remove(const QString &profileId, quint64 operati
         return;
     }
 
-    auto *job = new QKeychain::DeletePasswordJob(QString::fromLatin1(kCredentialService), this);
-    configureJob(*job, profileId);
-    connect(job, &QKeychain::Job::finished, this,
-            [this, job, profileId, operationId](QKeychain::Job *) {
-                emit removeFinished(profileId, operationId, resultForJob(*job));
-            });
-    job->start();
+    passwords::submit(this, passwords::Operation::Remove, kCredentialService, profileId, {},
+                      [this, profileId, operationId](passwords::Result reply) {
+        const auto status = mapStatus(reply.status);
+        CredentialResult result{status, {}, defaultDetail(status)};
+        emit removeFinished(profileId, operationId, std::move(result));
+    });
 }
 
 } // namespace remote

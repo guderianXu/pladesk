@@ -163,7 +163,7 @@ private:
     QSettings m_settings;
     CertificateTrustStore m_certificateTrust;
     ConnectionProfileModel m_profiles;
-    QtKeychainCredentialStore m_credentials;
+    SystemCredentialStore m_credentials;
     FreeRdpBackend m_backend;
     FramePacer m_framePacer;
     QTimer m_framePacerTimer;

@@ -82,7 +82,7 @@ sudo apt install cmake ninja-build qt6-base-dev qt6-declarative-dev \
   qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-dialogs \
   qml6-module-qtquick-layouts \
   qml6-module-qtquick-templates qml6-module-qtquick-window qml6-module-qtqml \
-  qml6-module-qtqml-workerscript qtkeychain-qt6-dev freerdp3-dev \
+  qml6-module-qtqml-workerscript libsecret-1-dev freerdp3-dev \
   libx11-xcb-dev libxcb1-dev libxtst-dev libvulkan-dev \
   libwayland-dev wayland-protocols qt6-base-private-dev
 cmake --preset linux-system
@@ -266,7 +266,7 @@ QSG_RHI_BACKEND=vulkan ./build/pladesk
 
 RDP 兼容模式下，远端 Ubuntu 需要启用 GNOME Remote Desktop 的 RDP 服务或安装并配置 xrdp；该模式不会自动在远端安装 Agent。原生 Agent 模式则要求控制端和被控端都安装 PlaDesk，并通过前述控制面完成设备配对。
 
-在 Linux 上，保存密码还要求桌面会话提供 Secret Service 或 KWallet。若系统凭据库不可用或被锁定，应用会明确提示且不会退化为 QSettings 明文保存。系统凭据库保护的是密码的静态落盘；它不承诺隔离同一操作系统用户上下文中的其他恶意进程。
+在 Linux 上，保存密码还要求桌面会话提供 Secret Service（通过 libsecret 访问）。旧版 QtKeychain 条目不会自动迁移；升级前请确认可重新输入密码，并保留原有 Agent 设备身份。若系统凭据库不可用或被锁定，应用会明确提示且不会退化为 QSettings 明文保存。系统凭据库保护的是密码的静态落盘；它不承诺隔离同一操作系统用户上下文中的其他恶意进程。
 
 首次连接自签名或名称不匹配的服务器时，应用会要求核对 SHA-256 指纹。点击“信任并连接”后，仅将“主机/IP + 端口 + 公共证书指纹”写入普通配置；相同端点和指纹后续自动通过，指纹变化时会再次强提示。证书信任记录不包含账号或密码。
 

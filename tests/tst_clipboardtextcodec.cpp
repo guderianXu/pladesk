@@ -8,6 +8,8 @@ class ClipboardTextCodecTest final : public QObject {
     Q_OBJECT
 private slots:
     void roundTripsUnicode();
+    void handlesUnalignedLittleEndianText();
+    void handlesEmptyAndMaximumSize();
     void acceptsMissingAndRepeatedTerminators();
     void rejectsMalformedAndOversizedData();
 };
@@ -20,6 +22,28 @@ void ClipboardTextCodecTest::roundTripsUnicode()
     QCOMPARE(encoded->right(2), QByteArray(2, '\0'));
     QCOMPARE(ClipboardTextCodec::decode(encoded->data(), encoded->size()),
              std::optional<QString>(input));
+}
+
+void ClipboardTextCodecTest::handlesUnalignedLittleEndianText()
+{
+    const QString text = QStringLiteral("中\0A🚀");
+    const QByteArray wire = QByteArray::fromHex("2d4e000041003dd880de0000");
+    QCOMPARE(ClipboardTextCodec::encode(text), std::optional<QByteArray>(wire));
+    const QByteArray packet = QByteArray(1, 'x') + wire;
+    QCOMPARE(ClipboardTextCodec::decode(packet.constData() + 1, wire.size()),
+             std::optional<QString>(text));
+}
+
+void ClipboardTextCodecTest::handlesEmptyAndMaximumSize()
+{
+    QCOMPARE(ClipboardTextCodec::encode(QString()), std::optional<QByteArray>(QByteArray(2, 0)));
+    QCOMPARE(ClipboardTextCodec::decode(nullptr, 0), std::optional<QString>(QString()));
+    const QString text(ClipboardTextCodec::maximumEncodedBytes / 2 - 1, QChar(u'中'));
+    const auto wire = ClipboardTextCodec::encode(text);
+    QVERIFY(wire.has_value());
+    QCOMPARE(wire->size(), ClipboardTextCodec::maximumEncodedBytes);
+    QCOMPARE(ClipboardTextCodec::decode(wire->constData(), wire->size()),
+             std::optional<QString>(text));
 }
 
 void ClipboardTextCodecTest::acceptsMissingAndRepeatedTerminators()

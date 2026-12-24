@@ -197,9 +197,6 @@ QString RemoteFrameItem::rendererName() const {
 
 QSGNode *RemoteFrameItem::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *) {
     auto *node = static_cast<FrameNode *>(oldNode);
-    if (!node)
-        node = new FrameNode;
-
     QImage frame;
     quint64 serial = 0;
     {
@@ -217,19 +214,19 @@ QSGNode *RemoteFrameItem::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData 
         return nullptr;
     }
 
-    if (node->serial != serial) {
+    if (!node || node->serial != serial) {
         const bool diagnosticsEnabled = qEnvironmentVariableIsSet("REMOTE_PERF_DIAGNOSTICS");
-        const auto createStarted = std::chrono::steady_clock::now();
+        std::chrono::steady_clock::time_point createStarted{};
+        if (diagnosticsEnabled)
+            createStarted = std::chrono::steady_clock::now();
         QSGTexture *texture =
             window()->createTextureFromImage(frame, QQuickWindow::TextureIsOpaque);
-        const auto createFinished = std::chrono::steady_clock::now();
-        if (!texture) {
-            if (!node->texture()) {
-                delete node;
-                return nullptr;
-            }
+        const auto createFinished = diagnosticsEnabled ? std::chrono::steady_clock::now()
+                                                       : createStarted;
+        if (!texture)
             return node;
-        }
+        if (!node)
+            node = new FrameNode;
         node->replaceTexture(texture);
         node->serial = serial;
         node->setFiltering(QSGTexture::Linear);
@@ -259,7 +256,10 @@ QSGNode *RemoteFrameItem::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData 
             }
         }
     }
-    node->setRect(frameRect());
+    // Use the same snapshot for both texture and geometry.
+    const auto rect = render::fittedFrameRect(boundingRect().size(), frame.size());
+    if (node->rect() != rect)
+        node->setRect(rect);
     return node;
 }
 

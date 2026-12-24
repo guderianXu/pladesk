@@ -61,9 +61,8 @@ ApplicationWindow {
     property var updater: typeof updateController === "undefined" ? null : updateController
     readonly property string appVersion: typeof remoteAppVersion === "undefined"
                                          ? "" : String(remoteAppVersion)
-    // The account device center is the primary product experience. Keep RDP
-    // available as an explicit compatibility mode instead of opening on it.
-    property int connectionMode: 1
+    readonly property bool agentAvailable: !!accountController && !!deviceSessionController && !!agentRuntime
+    property int connectionMode: agentAvailable ? 1 : 0
     readonly property bool agentSessionVisible: !!deviceSessionController
                                               && !!agentRuntime
                                               && !!deviceSessionController.active
@@ -817,6 +816,7 @@ ApplicationWindow {
                     }
 
                     ConnectionModeSwitch {
+                        visible: window.agentAvailable
                         Layout.alignment: Qt.AlignHCenter
                         currentMode: window.connectionMode
                         compact: window.compactConnectionLayout
@@ -847,7 +847,7 @@ ApplicationWindow {
                                     anchors.fill: parent
                                     dense: window.compactConnectionLayout
                                     label: "主机"
-                                    placeholderText: qsTr("192.168.1.10 或 desktop.example.com")
+                                    placeholderText: qsTr("192.168.1.10 或 desktop.example.com:3390")
                                     field.onAccepted: usernameField.field.forceActiveFocus()
                                     field.onTextEdited: window.clearSelectedProfile()
                                 }
@@ -1248,14 +1248,17 @@ ApplicationWindow {
             }
         }
 
-        AgentDashboard {
-            account: window.accountController
-            agentSession: window.deviceSessionController
-            updater: window.updater
-            appVersion: window.appVersion
-            compact: window.compactConnectionLayout
-            mobile: false
-            onRdpRequested: window.connectionMode = 0
+        Loader {
+            active: window.agentAvailable
+            sourceComponent: AgentDashboard {
+                account: window.accountController
+                agentSession: window.deviceSessionController
+                updater: window.updater
+                appVersion: window.appVersion
+                compact: window.compactConnectionLayout
+                mobile: false
+                onRdpRequested: window.connectionMode = 0
+            }
         }
 
         Item {
@@ -1527,6 +1530,14 @@ ApplicationWindow {
             }
         }
 
+        Loader {
+            active: window.agentAvailable
+            sourceComponent: agentPage
+        }
+    }
+
+    Component {
+        id: agentPage
         Item {
             id: agentSessionPage
             visible: window.agentSessionVisible

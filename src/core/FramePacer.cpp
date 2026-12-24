@@ -8,7 +8,6 @@ void FramePacer::start(const AttemptId attempt) noexcept
 {
     m_active = true;
     m_hasPresented = false;
-    m_hasPendingFrame = false;
     m_attempt = attempt;
     m_scheduledTicket = 0;
     m_deadline = TimePoint{};
@@ -18,7 +17,6 @@ void FramePacer::stop() noexcept
 {
     m_active = false;
     m_hasPresented = false;
-    m_hasPendingFrame = false;
     m_attempt = 0;
     m_scheduledTicket = 0;
     m_deadline = TimePoint{};
@@ -29,10 +27,6 @@ FramePacer::Decision FramePacer::frameAvailable(const AttemptId attempt,
 {
     if (!m_active || attempt != m_attempt)
         return ignore();
-
-    // The producer owns a latest-frame mailbox. Repeated notifications merely
-    // mean that the single pending presentation now refers to newer content.
-    m_hasPendingFrame = true;
 
     if (!m_hasPresented || now >= m_deadline) {
         markPresented(now);
@@ -56,18 +50,11 @@ FramePacer::Decision FramePacer::wake(const AttemptId attempt,
         return ignore();
     }
 
-    // Consume the ticket before making another decision. This isolates a new
-    // schedule from duplicate delivery of the old timer callback.
-    m_scheduledTicket = 0;
-
-    if (!m_hasPendingFrame)
-        return ignore();
-
+    // An early wake replaces the ticket; presentation clears it. Either
+    // transition invalidates duplicate deliveries of this callback.
     if (now < m_deadline)
         return schedule(m_deadline - now);
 
-    // Re-anchor at the actual presentation time. A late timer must not cause a
-    // series of immediate catch-up presentations for deadlines in the past.
     markPresented(now);
     return present();
 }
@@ -100,7 +87,6 @@ void FramePacer::markPresented(const TimePoint now) noexcept
     }
 
     m_hasPresented = true;
-    m_hasPendingFrame = false;
     m_scheduledTicket = 0;
 }
 

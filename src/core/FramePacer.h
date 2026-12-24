@@ -57,8 +57,8 @@ private:
 
     bool m_active = false;
     bool m_hasPresented = false;
-    bool m_hasPendingFrame = false;
     AttemptId m_attempt = 0;
+    // A nonzero ticket represents the single pending mailbox presentation.
     Ticket m_scheduledTicket = 0;
     Ticket m_lastIssuedTicket = 0;
     TimePoint m_deadline{};

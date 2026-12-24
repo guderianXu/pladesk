@@ -45,11 +45,11 @@ signals:
     void removeFinished(const QString &profileId, quint64 operationId, remote::CredentialResult result);
 };
 
-class QtKeychainCredentialStore final : public CredentialStore {
+class SystemCredentialStore final : public CredentialStore {
     Q_OBJECT
 
 public:
-    explicit QtKeychainCredentialStore(QObject *parent = nullptr);
+    explicit SystemCredentialStore(QObject *parent = nullptr);
 
     [[nodiscard]] bool isAvailable() const override;
 

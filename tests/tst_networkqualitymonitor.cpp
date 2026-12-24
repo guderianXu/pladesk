@@ -10,6 +10,18 @@ private slots:
     void requiresConsecutiveBadSamples();
     void distinguishesSevereConditions();
     void recoveryUsesHysteresis();
+    void missingSamplesDoNotConfirmRecovery()
+    {
+        NetworkQualityMonitor monitor;
+        QVERIFY(!monitor.addSample({400, 0}));
+        QVERIFY(monitor.addSample({400, 0}));
+        QVERIFY(!monitor.addSample({80, 12000}));
+        for (int i = 0; i < 10; ++i)
+            QVERIFY(!monitor.addSample({}));
+        QCOMPARE(monitor.level(), NetworkQualityMonitor::Level::QualityReduced);
+        QVERIFY(!monitor.addSample({80, 12000}));
+        QVERIFY(monitor.addSample({80, 12000}));
+    }
 };
 
 void NetworkQualityMonitorTest::requiresConsecutiveBadSamples()

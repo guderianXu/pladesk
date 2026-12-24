@@ -11,6 +11,10 @@ void NetworkQualityMonitor::reset() noexcept
 
 bool NetworkQualityMonitor::addSample(const Sample sample) noexcept
 {
+    // FreeRDP reports zero for unavailable measurements, not a healthy link.
+    if (!sample.roundTripMilliseconds && !sample.bandwidthKilobitsPerSecond)
+        return false;
+
     const Level observed = classify(sample);
     if (observed == m_level) {
         m_candidate = m_level;

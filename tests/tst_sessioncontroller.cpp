@@ -33,6 +33,7 @@ private slots:
     void networkQualityUsesTelemetryAndIgnoresStaleAttempts();
     void cursorSignalsIgnoreStaleAttempts();
     void restoresInputFocusForEveryConnectionGeneration();
+    void stoppedWorkerRejectsActivationAndReleasesPendingIo();
     void queuesRemoteScaleWithDisplayResize();
     void mapsAndReleasesBothWindowsKeys();
 
@@ -206,6 +207,33 @@ void SessionControllerTest::restoresInputFocusForEveryConnectionGeneration()
     QCOMPARE(focusRestoreCount, 2);
     QCOMPARE(backend.m_inputAttemptId.load(), quint64{302});
     QVERIFY(backend.m_acceptingInput.load());
+}
+
+void SessionControllerTest::stoppedWorkerRejectsActivationAndReleasesPendingIo()
+{
+    FreeRdpBackend backend;
+    backend.m_focusInSender = &countFocusRestore;
+    backend.m_running = true;
+    backend.m_inputAttemptId = 303;
+    backend.m_inputQueue.emplace_back();
+    backend.m_deferredPasteInput.emplace_back();
+    backend.m_latestFrame = QImage(4, 4, QImage::Format_ARGB32);
+    backend.m_frameNotificationPending = true;
+    QSignalSpy failed(&backend, &FreeRdpBackend::failed);
+    QSignalSpy disconnected(&backend, &FreeRdpBackend::disconnected);
+    backend.disconnectFromHost();
+    rdpInput input{};
+    QVERIFY(!backend.activateInputSession(&input, 303));
+    QVERIFY(!backend.m_acceptingInput.load());
+    QVERIFY(!backend.m_acceptingFrames.load());
+    backend.finishWorker(303, QStringLiteral("cancelled"));
+    QVERIFY(!backend.running());
+    QVERIFY(backend.m_inputQueue.empty());
+    QVERIFY(backend.m_deferredPasteInput.empty());
+    QVERIFY(backend.m_latestFrame.isNull());
+    QVERIFY(!backend.m_frameNotificationPending);
+    QCOMPARE(failed.count(), 0);
+    QCOMPARE(disconnected.count(), 1);
 }
 
 void SessionControllerTest::queuesRemoteScaleWithDisplayResize()

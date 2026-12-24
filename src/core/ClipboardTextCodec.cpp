@@ -1,5 +1,7 @@
 #include "core/ClipboardTextCodec.h"
 
+#include <QtEndian>
+
 namespace remote {
 
 std::optional<QByteArray> ClipboardTextCodec::encode(const QString &text)
@@ -9,14 +11,9 @@ std::optional<QByteArray> ClipboardTextCodec::encode(const QString &text)
     const qsizetype encodedSize = (text.size() + 1) * 2;
 
     QByteArray encoded(encodedSize, Qt::Uninitialized);
-    auto *bytes = reinterpret_cast<unsigned char *>(encoded.data());
-    for (qsizetype index = 0; index < text.size(); ++index) {
-        const ushort value = text.at(index).unicode();
-        bytes[index * 2] = static_cast<unsigned char>(value & 0xFF);
-        bytes[index * 2 + 1] = static_cast<unsigned char>(value >> 8);
-    }
-    bytes[encodedSize - 2] = 0;
-    bytes[encodedSize - 1] = 0;
+    if (!text.isEmpty())
+        qToLittleEndian<quint16>(text.constData(), text.size(), encoded.data());
+    qToLittleEndian<quint16>(0, encoded.data() + encodedSize - 2);
     return encoded;
 }
 
@@ -31,11 +28,8 @@ std::optional<QString> ClipboardTextCodec::decode(const void *data, const qsizet
         --units;
 
     QString decoded(units, Qt::Uninitialized);
-    for (qsizetype index = 0; index < units; ++index) {
-        const ushort value = static_cast<ushort>(bytes[index * 2])
-            | static_cast<ushort>(bytes[index * 2 + 1] << 8);
-        decoded[index] = QChar(value);
-    }
+    if (units > 0)
+        qFromLittleEndian<quint16>(bytes, units, decoded.data());
     return decoded;
 }
 

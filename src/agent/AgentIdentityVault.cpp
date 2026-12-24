@@ -1,6 +1,6 @@
 #include "agent/AgentIdentityVault.h"
 
-#include <qt6keychain/keychain.h>
+#include "security/PasswordManager.h"
 
 #include <QMetaObject>
 
@@ -78,27 +78,16 @@ AgentVaultResult decode(const QString &serverId, QByteArray payload) {
     return result;
 }
 
-AgentVaultStatus status(const QKeychain::Error error) {
-    switch (error) {
-    case QKeychain::NoError:
-        return AgentVaultStatus::Ok;
-    case QKeychain::EntryNotFound:
-        return AgentVaultStatus::NotFound;
-    case QKeychain::AccessDeniedByUser:
-    case QKeychain::AccessDenied:
-        return AgentVaultStatus::AccessDenied;
-    case QKeychain::NoBackendAvailable:
-    case QKeychain::NotImplemented:
-        return AgentVaultStatus::Unavailable;
-    case QKeychain::CouldNotDeleteEntry:
-    case QKeychain::OtherError:
-        return AgentVaultStatus::BackendError;
+AgentVaultStatus mapStatus(passwords::Status status)
+{
+    switch (status) {
+    case passwords::Status::Ok: return AgentVaultStatus::Ok;
+    case passwords::Status::NotFound: return AgentVaultStatus::NotFound;
+    case passwords::Status::AccessDenied: return AgentVaultStatus::AccessDenied;
+    case passwords::Status::Unavailable: return AgentVaultStatus::Unavailable;
+    case passwords::Status::BackendError: return AgentVaultStatus::BackendError;
     }
     return AgentVaultStatus::BackendError;
-}
-
-AgentVaultResult jobResult(const QKeychain::Job &job) {
-    return {status(job.error()), {}, job.errorString().trimmed()};
 }
 
 template <typename Callback>
@@ -113,11 +102,6 @@ void post(QObject *context, Callback callback, QString serverId, quint64 operati
         Qt::QueuedConnection);
 }
 
-template <typename Job> void configure(Job &job, const QString &serverId) {
-    job.setKey(serverId);
-    job.setInsecureFallback(false);
-}
-
 } // namespace
 
 AgentIdentityVault::AgentIdentityVault(QObject *parent) : QObject(parent) {
@@ -125,7 +109,7 @@ AgentIdentityVault::AgentIdentityVault(QObject *parent) : QObject(parent) {
 }
 
 bool AgentIdentityVault::isAvailable() const {
-    return QKeychain::isAvailable();
+    return passwords::isAvailable();
 }
 
 void AgentIdentityVault::load(const QString &serverId, const quint64 operationId) {
@@ -139,17 +123,15 @@ void AgentIdentityVault::load(const QString &serverId, const quint64 operationId
               QStringLiteral("安全的 Agent 设备身份存储不可用。")});
         return;
     }
-    auto *job = new QKeychain::ReadPasswordJob(QString::fromLatin1(Service), this);
-    configure(*job, serverId);
-    connect(job, &QKeychain::Job::finished, this,
-            [this, job, serverId, operationId](QKeychain::Job *) {
-                AgentVaultResult result = jobResult(*job);
-                if (result.ok())
-                    result = decode(serverId, job->binaryData());
-                emit loadFinished(serverId, operationId, std::move(result));
-                job->deleteLater();
-            });
-    job->start();
+    passwords::submit(this, passwords::Operation::Read, Service, serverId, {},
+                      [this, serverId, operationId](passwords::Result reply) {
+        const auto status = mapStatus(reply.status);
+        AgentVaultResult result{status, {}, status == AgentVaultStatus::Ok ? QString{}
+            : QStringLiteral("系统凭据库操作失败。")};
+        if (result.ok())
+            result = decode(serverId, std::move(reply.data));
+        emit loadFinished(serverId, operationId, std::move(result));
+    });
 }
 
 void AgentIdentityVault::save(AgentEnrollmentSecret enrollment, const quint64 operationId) {
@@ -169,16 +151,13 @@ void AgentIdentityVault::save(AgentEnrollmentSecret enrollment, const quint64 op
     QByteArray payload = encode(enrollment);
     clear(enrollment.identityPrivateKey);
     clear(enrollment.deviceToken);
-    auto *job = new QKeychain::WritePasswordJob(QString::fromLatin1(Service), this);
-    configure(*job, serverId);
-    job->setBinaryData(payload);
-    clear(payload);
-    connect(job, &QKeychain::Job::finished, this,
-            [this, job, serverId, operationId](QKeychain::Job *) {
-                emit saveFinished(serverId, operationId, jobResult(*job));
-                job->deleteLater();
-            });
-    job->start();
+    passwords::submit(this, passwords::Operation::Write, Service, serverId, std::move(payload),
+                      [this, serverId, operationId](passwords::Result reply) {
+        const auto status = mapStatus(reply.status);
+        AgentVaultResult result{status, {}, status == AgentVaultStatus::Ok ? QString{}
+            : QStringLiteral("系统凭据库操作失败。")};
+        emit saveFinished(serverId, operationId, std::move(result));
+    });
 }
 
 void AgentIdentityVault::remove(const QString &serverId, const quint64 operationId) {
@@ -192,14 +171,13 @@ void AgentIdentityVault::remove(const QString &serverId, const quint64 operation
               QStringLiteral("无法安全移除 Agent 设备身份。")});
         return;
     }
-    auto *job = new QKeychain::DeletePasswordJob(QString::fromLatin1(Service), this);
-    configure(*job, serverId);
-    connect(job, &QKeychain::Job::finished, this,
-            [this, job, serverId, operationId](QKeychain::Job *) {
-                emit removeFinished(serverId, operationId, jobResult(*job));
-                job->deleteLater();
-            });
-    job->start();
+    passwords::submit(this, passwords::Operation::Remove, Service, serverId, {},
+                      [this, serverId, operationId](passwords::Result reply) {
+        const auto status = mapStatus(reply.status);
+        AgentVaultResult result{status, {}, status == AgentVaultStatus::Ok ? QString{}
+            : QStringLiteral("系统凭据库操作失败。")};
+        emit removeFinished(serverId, operationId, std::move(result));
+    });
 }
 
 } // namespace remote::agent

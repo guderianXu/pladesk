@@ -1132,18 +1132,26 @@ void FreeRdpBackend::clearLocalClipboard()
 
 void FreeRdpBackend::requestWorkerStop()
 {
-    m_acceptingInput = false;
-    m_inputAttemptId.store(0, std::memory_order_release);
-    m_acceptingFrames = false;
-    m_stopRequested.store(true, std::memory_order_release);
+    // Serialize the stop predicate with the certificate wait. Otherwise the
+    // notification can be lost between testing the predicate and sleeping.
+    {
+        std::lock_guard lock(m_certificateMutex);
+        m_stopRequested.store(true, std::memory_order_release);
+    }
+    m_certificateCondition.notify_all();
+    {
+        std::lock_guard lock(m_inputMutex);
+        m_acceptingInput = false;
+        m_inputAttemptId = 0;
+        m_acceptingFrames = false;
+        if (m_inputWakeEvent)
+            SetEvent(m_inputWakeEvent);
+    }
     {
         std::lock_guard lock(m_contextMutex);
         if (m_activeContext)
             freerdp_abort_connect_context(m_activeContext);
     }
-    m_certificateCondition.notify_all();
-    if (m_inputWakeEvent)
-        SetEvent(m_inputWakeEvent);
 }
 
 void FreeRdpBackend::clearActiveContext(rdpContext *context)
@@ -1162,6 +1170,15 @@ void FreeRdpBackend::answerCertificate(bool accept)
     m_certificateCondition.notify_all();
 }
 
+void FreeRdpBackend::enqueueInput(InputEvent event)
+{
+    std::lock_guard lock(m_inputMutex);
+    if (!m_acceptingInput.load() || m_inputAttemptId.load() != event.attemptId)
+        return;
+    if (queueRdpInput(m_inputQueue, std::move(event), PTR_FLAGS_MOVE) && m_inputWakeEvent)
+        SetEvent(m_inputWakeEvent);
+}
+
 void FreeRdpBackend::sendKey(int qtKey, bool pressed, bool autoRepeat,
                              const QString &text, const quint64 attemptId)
 {
@@ -1174,14 +1191,7 @@ void FreeRdpBackend::sendKey(int qtKey, bool pressed, bool autoRepeat,
     event.autoRepeat = autoRepeat;
     event.text = text;
     event.attemptId = attemptId;
-    {
-        std::lock_guard lock(m_inputMutex);
-        if (!m_acceptingInput.load() || m_inputAttemptId.load() != attemptId)
-            return;
-        m_inputQueue.push_back(std::move(event));
-    }
-    if (m_inputWakeEvent)
-        SetEvent(m_inputWakeEvent);
+    enqueueInput(std::move(event));
 }
 
 void FreeRdpBackend::sendPointer(quint16 flags, quint16 x, quint16 y,
@@ -1195,25 +1205,7 @@ void FreeRdpBackend::sendPointer(quint16 flags, quint16 x, quint16 y,
     event.x = x;
     event.y = y;
     event.attemptId = attemptId;
-    {
-        std::lock_guard lock(m_inputMutex);
-        if (!m_acceptingInput.load() || m_inputAttemptId.load() != attemptId)
-            return;
-        if (flags == PTR_FLAGS_MOVE && !m_inputQueue.empty()) {
-            InputEvent &last = m_inputQueue.back();
-            if (last.kind == InputKind::Pointer && last.pointerFlags == PTR_FLAGS_MOVE
-                && last.attemptId == attemptId) {
-                last.x = x;
-                last.y = y;
-            } else {
-                m_inputQueue.push_back(std::move(event));
-            }
-        } else {
-            m_inputQueue.push_back(std::move(event));
-        }
-    }
-    if (m_inputWakeEvent)
-        SetEvent(m_inputWakeEvent);
+    enqueueInput(std::move(event));
 }
 
 void FreeRdpBackend::notifyLocalFocusIn(const quint64 attemptId)
@@ -1223,27 +1215,19 @@ void FreeRdpBackend::notifyLocalFocusIn(const quint64 attemptId)
     InputEvent event;
     event.kind = InputKind::Focus;
     event.attemptId = attemptId;
-    {
-        std::lock_guard lock(m_inputMutex);
-        if (!m_acceptingInput.load() || m_inputAttemptId.load() != attemptId)
-            return;
-        // Several Qt focus notifications can accompany one window activation.
-        // One pending focus synchronization for this session is sufficient.
-        const bool alreadyQueued = std::any_of(
-            m_inputQueue.cbegin(), m_inputQueue.cend(), [attemptId](const InputEvent &queued) {
-                return queued.kind == InputKind::Focus && queued.attemptId == attemptId;
-            });
-        if (!alreadyQueued)
-            m_inputQueue.push_back(std::move(event));
-    }
-    if (m_inputWakeEvent)
-        SetEvent(m_inputWakeEvent);
+    enqueueInput(std::move(event));
 }
 
 bool FreeRdpBackend::activateInputSession(rdpInput *input, const quint64 attemptId)
 {
-    m_inputAttemptId.store(attemptId, std::memory_order_release);
+    if (m_stopRequested.load())
+        return false;
     const bool focusRestored = restoreRdpInputFocusWith(input, 0, m_focusInSender);
+    std::lock_guard lock(m_inputMutex);
+    if (m_stopRequested.load())
+        return false;
+    m_inputAttemptId.store(attemptId, std::memory_order_release);
+    m_acceptingFrames = true;
     m_acceptingInput.store(true, std::memory_order_release);
     return focusRestored;
 }
@@ -1264,28 +1248,15 @@ void FreeRdpBackend::requestResize(quint32 width, quint32 height,
                               quint32(kMaximumRemoteFramebufferDimension));
     event.desktopScaleFactor = std::clamp(desktopScaleFactor, quint32(100), quint32(500));
     event.attemptId = attemptId;
-
-    {
-        std::lock_guard lock(m_inputMutex);
-        if (!m_acceptingInput.load() || m_inputAttemptId.load() != attemptId)
-            return;
-        // Window resize notifications can be very frequent. Only the newest layout
-        // for an attempt is useful, so coalesce pending resize events.
-        std::erase_if(m_inputQueue, [attemptId](const InputEvent &queued) {
-            return queued.kind == InputKind::Resize && queued.attemptId == attemptId;
-        });
-        m_inputQueue.push_back(std::move(event));
-    }
-    if (m_inputWakeEvent)
-        SetEvent(m_inputWakeEvent);
+    enqueueInput(std::move(event));
 }
 
 void FreeRdpBackend::setLocalClipboard(ClipboardPayload payload, const quint64 attemptId)
 {
-    if (m_inputAttemptId.load() != attemptId)
-        return;
     {
         std::lock_guard lock(m_clipboardMutex);
+        if (!attemptId || m_inputAttemptId.load() != attemptId)
+            return;
         m_localClipboard.clear();
         m_localClipboard = std::move(payload);
         m_localClipboardAttemptId = attemptId;
@@ -1295,17 +1266,7 @@ void FreeRdpBackend::setLocalClipboard(ClipboardPayload payload, const quint64 a
     InputEvent event;
     event.kind = InputKind::Clipboard;
     event.attemptId = attemptId;
-    {
-        std::lock_guard lock(m_inputMutex);
-        if (!m_acceptingInput.load() || m_inputAttemptId.load() != attemptId)
-            return;
-        std::erase_if(m_inputQueue, [attemptId](const InputEvent &queued) {
-            return queued.kind == InputKind::Clipboard && queued.attemptId == attemptId;
-        });
-        m_inputQueue.push_back(std::move(event));
-    }
-    if (m_inputWakeEvent)
-        SetEvent(m_inputWakeEvent);
+    enqueueInput(std::move(event));
 }
 
 std::optional<ClipboardPayload> FreeRdpBackend::localClipboard(const quint64 attemptId)
@@ -1332,25 +1293,16 @@ void FreeRdpBackend::run(ConnectionRequest request, quint64 attemptId,
 {
     m_pasteGate.reset();
     m_deferredPasteInput.clear();
-    const auto finishSetupFailure = [this, attemptId, stopToken](const QString &message) {
-        const bool cancelled = stopToken.stop_requested();
-        clearLocalClipboard();
-        m_running = false;
-        if (!cancelled)
-            emit failed(attemptId, message);
-        emit disconnected(attemptId);
-    };
-
     if (!initializeFreeRdpClientChannels()) {
         clearSecret(request.password);
-        finishSetupFailure(QStringLiteral("无法注册 FreeRDP 客户端通道组件"));
+        finishWorker(attemptId, QStringLiteral("无法注册 FreeRDP 客户端通道组件"));
         return;
     }
 
     std::unique_ptr<freerdp, decltype(&freerdp_free)> instance(freerdp_new(), freerdp_free);
     if (!instance) {
         clearSecret(request.password);
-        finishSetupFailure(QStringLiteral("无法创建 FreeRDP 客户端实例"));
+        finishWorker(attemptId, QStringLiteral("无法创建 FreeRDP 客户端实例"));
         return;
     }
 
@@ -1367,7 +1319,7 @@ void FreeRdpBackend::run(ConnectionRequest request, quint64 attemptId,
 
     if (!freerdp_context_new(instance.get())) {
         clearSecret(request.password);
-        finishSetupFailure(QStringLiteral("无法初始化 FreeRDP 上下文"));
+        finishWorker(attemptId, QStringLiteral("无法初始化 FreeRDP 上下文"));
         return;
     }
 
@@ -1394,8 +1346,7 @@ void FreeRdpBackend::run(ConnectionRequest request, quint64 attemptId,
         clearActiveContext(context);
         clearSecret(request.password);
         freerdp_context_free(instance.get());
-        clearLocalClipboard();
-        finishSetupFailure(QStringLiteral("无法初始化远端显示控制通道"));
+        finishWorker(attemptId, QStringLiteral("无法初始化远端显示控制通道"));
         return;
     }
 
@@ -1448,7 +1399,7 @@ void FreeRdpBackend::run(ConnectionRequest request, quint64 attemptId,
         unsubscribeDisplayEvents(remote);
         clearActiveContext(context);
         freerdp_context_free(instance.get());
-        finishSetupFailure(QStringLiteral("RDP 连接参数无效"));
+        finishWorker(attemptId, QStringLiteral("RDP 连接参数无效"));
         return;
     }
 
@@ -1467,7 +1418,7 @@ void FreeRdpBackend::run(ConnectionRequest request, quint64 attemptId,
 
     const bool connectAttempted = !stopToken.stop_requested();
     const bool connectionEstablished = connectAttempted && freerdp_connect(instance.get());
-    if (!connectionEstablished) {
+    if (!connectionEstablished || stopToken.stop_requested()) {
         const bool cancelled = stopToken.stop_requested();
         const QString error = cancelled ? QString() : errorFor(context);
         clearActiveContext(context);
@@ -1475,24 +1426,22 @@ void FreeRdpBackend::run(ConnectionRequest request, quint64 attemptId,
             freerdp_disconnect(instance.get());
         else
             unsubscribeDisplayEvents(remote);
-        clearLocalClipboard();
         freerdp_context_free(instance.get());
-        m_running = false;
-        if (!cancelled)
-            emit failed(attemptId, error);
-        emit disconnected(attemptId);
+        finishWorker(attemptId, error);
         return;
     }
 
     if (!activateInputSession(context->input, attemptId))
         qCWarning(rdpPerformanceLog) << "Failed to restore RDP input focus after connection";
-    m_acceptingFrames = true;
-    emit connected(attemptId);
+    if (!stopToken.stop_requested())
+        emit connected(attemptId);
 
     QString loopFailure;
     std::array<HANDLE, 64> handles{};
     while (!stopToken.stop_requested() && !freerdp_shall_disconnect_context(context)) {
         processInput(context);
+        if (stopToken.stop_requested())
+            break;
         flushFallbackFrame(context);
         const size_t rdpHandleCapacity = handles.size() - (m_inputWakeEvent ? 1 : 0);
         const DWORD rdpHandleCount = freerdp_get_event_handles(
@@ -1512,6 +1461,8 @@ void FreeRdpBackend::run(ConnectionRequest request, quint64 attemptId,
                                             pasteWaitTimeout});
         const DWORD status = WaitForMultipleObjects(
             waitHandleCount, handles.data(), false, waitTimeout);
+        if (stopToken.stop_requested())
+            break;
         if (status == WAIT_FAILED) {
             loopFailure = QStringLiteral("等待 RDP 网络事件失败");
             break;
@@ -1538,7 +1489,8 @@ void FreeRdpBackend::run(ConnectionRequest request, quint64 attemptId,
                     qCWarning(rdpPerformanceLog)
                         << "Failed to restore RDP input focus after automatic reconnect";
                 }
-                m_acceptingFrames = true;
+                if (stopToken.stop_requested())
+                    break;
                 qCInfo(rdpPerformanceLog) << "FreeRDP automatic reconnect succeeded";
                 emit reconnected(attemptId);
                 continue;
@@ -1563,14 +1515,39 @@ void FreeRdpBackend::run(ConnectionRequest request, quint64 attemptId,
     clearActiveContext(context);
     freerdp_disconnect(instance.get());
     freerdp_context_free(instance.get());
+    finishWorker(attemptId, loopFailure);
+}
+
+void FreeRdpBackend::finishWorker(const quint64 attemptId, const QString &error)
+{
+    m_acceptingFrames = false;
+    {
+        std::lock_guard lock(m_inputMutex);
+        m_acceptingInput = false;
+        m_inputAttemptId = 0;
+        m_inputQueue.clear();
+    }
+    m_deferredPasteInput.clear();
+    m_pasteGate.reset();
+    clearLocalClipboard();
+    QImage retired;
+    {
+        std::lock_guard lock(m_frameMutex);
+        ++m_frameGeneration;
+        retired.swap(m_latestFrame);
+        m_frameNotificationPending = false;
+    }
+    m_framePool.clear();
+    retired = {};
     m_running = false;
-    if (!loopFailure.isEmpty())
-        emit failed(attemptId, loopFailure);
+    if (!m_stopRequested.load() && !error.isEmpty())
+        emit failed(attemptId, error);
     emit disconnected(attemptId);
 }
 
 void FreeRdpBackend::clearPendingIoForReconnect(const quint64 attemptId)
 {
+    m_framePool.clear();
     m_pasteGate.reset();
     m_deferredPasteInput.clear();
     {
@@ -1622,6 +1599,8 @@ void FreeRdpBackend::processInput(rdpContext *context)
         m_deferredPasteInput.clear();
     }
     for (const auto &event : events) {
+        if (m_stopRequested.load())
+            break;
         if (event.attemptId != remote->attemptId)
             continue;
         if (event.kind == InputKind::Key && !event.bypassPasteGate)
@@ -1629,7 +1608,7 @@ void FreeRdpBackend::processInput(rdpContext *context)
                                 remote->clipboardFormatListsOutstanding > 0, now);
         if (event.kind != InputKind::Clipboard && !event.bypassPasteGate
             && m_pasteGate.waiting()) {
-            m_deferredPasteInput.push_back(event);
+            appendRdpInput(m_deferredPasteInput, event, PTR_FLAGS_MOVE);
             continue;
         }
         if (event.kind == InputKind::Focus) {
@@ -1671,7 +1650,7 @@ void FreeRdpBackend::processInput(rdpContext *context)
     }
 }
 
-void FreeRdpBackend::publishFrame(rdpGdi *gdi, quint64 attemptId)
+void FreeRdpBackend::publishFrame(rdpGdi *gdi, quint64 attemptId, bool usePaintDamage)
 {
     if (!m_acceptingFrames.load() || !gdi || !gdi->primary_buffer
         || gdi->width <= 0 || gdi->height <= 0)
@@ -1682,16 +1661,19 @@ void FreeRdpBackend::publishFrame(rdpGdi *gdi, quint64 attemptId)
     const QImage view(gdi->primary_buffer, gdi->width, gdi->height, gdi->stride,
                       QImage::Format_ARGB32);
     const bool diagnosticsEnabled = qEnvironmentVariableIsSet("REMOTE_PERF_DIAGNOSTICS");
-    const auto copyStarted = FallbackFrameCoalescer::Clock::now();
-    QImage copiedFrame = view.copy();
-    const auto copyFinished = FallbackFrameCoalescer::Clock::now();
+    FallbackFrameCoalescer::TimePoint copyStarted{};
+    if (diagnosticsEnabled)
+        copyStarted = FallbackFrameCoalescer::Clock::now();
+    qsizetype copiedBytes = 0;
+    QImage copiedFrame = m_framePool.copy(view, usePaintDamage, &copiedBytes);
     if (copiedFrame.isNull())
         return;
 
     if (diagnosticsEnabled) {
+        const auto copyFinished = FallbackFrameCoalescer::Clock::now();
         static thread_local FrameCopyDiagnostics diagnostics;
         diagnostics.copyTime += copyFinished - copyStarted;
-        diagnostics.copiedBytes += static_cast<quint64>(copiedFrame.sizeInBytes());
+        diagnostics.copiedBytes += static_cast<quint64>(copiedBytes);
         ++diagnostics.publishedFrames;
         const auto elapsed = copyFinished - diagnostics.intervalStart;
         if (elapsed >= std::chrono::seconds{2}) {
@@ -1708,7 +1690,7 @@ void FreeRdpBackend::publishFrame(rdpGdi *gdi, quint64 attemptId)
                 << " source="
                 << (diagnosticRemote && diagnosticRemote->graphicsPipelineActive
                         ? "rdpgfx" : "legacy-gdi")
-                << " avgFullCopyMs=" << averageCopyMs
+                << " avgCopyMs=" << averageCopyMs
                 << " copiedMiBPerSecond="
                 << diagnostics.copiedBytes / elapsedSeconds / (1024.0 * 1024.0)
                 << " size=" << copiedFrame.width() << 'x' << copiedFrame.height();
@@ -1722,7 +1704,8 @@ void FreeRdpBackend::publishFrame(rdpGdi *gdi, quint64 attemptId)
         std::lock_guard lock(m_frameMutex);
         if (!m_acceptingFrames.load() || generation != m_frameGeneration.load())
             return;
-        m_latestFrame = std::move(copiedFrame);
+        // Release the superseded image outside the mailbox lock.
+        m_latestFrame.swap(copiedFrame);
         m_latestFrameAttemptId = attemptId;
         if (!m_frameNotificationPending) {
             m_frameNotificationPending = true;
@@ -1743,6 +1726,7 @@ void FreeRdpBackend::resetPublishedFrame(const quint64 attemptId,
         m_latestFrameAttemptId = attemptId;
         m_frameNotificationPending = false;
     }
+    m_framePool.clear();
     emit framebufferReset(attemptId, width, height);
 }
 
@@ -1753,7 +1737,7 @@ void FreeRdpBackend::flushFallbackFrame(rdpContext *context)
         || remote->frameBoundary.markerActive())
         return;
     if (remote->fallbackFrame.consumeIfDue(FallbackFrameCoalescer::Clock::now()))
-        publishFrame(context->gdi, remote->attemptId);
+        publishFrame(context->gdi, remote->attemptId, true);
 }
 
 int FreeRdpBackend::waitForCertificate(const QByteArray &certificate, const QString &host,
@@ -1764,6 +1748,8 @@ int FreeRdpBackend::waitForCertificate(const QByteArray &certificate, const QStr
     const QString fingerprint = QString::fromLatin1(digest.toHex(':')).toUpper();
     {
         std::lock_guard lock(m_certificateMutex);
+        if (stopToken.stop_requested())
+            return 0;
         m_certificateAnswer.reset();
     }
     emit certificateRequested(attemptId, host, port, fingerprint, changed);
@@ -1927,6 +1913,19 @@ int FreeRdpBackend::endPaint(rdpContext *context)
 {
     auto *remote = remoteContext(context);
     const bool dirty = hasInvalidRegion(context);
+    // Read the bounding region before the original callback can reset it.
+    // Only unmarked GDI fallback publications opt into incremental copying.
+    if (dirty && remote->owner && !remote->resizing && !remote->graphicsPipelineActive) {
+        const auto *region = context->gdi->primary->hdc->hwnd->invalid;
+        QRect damage;
+        if (region && !region->null && region->x >= 0 && region->y >= 0
+            && region->w > 0 && region->h > 0
+            && qint64(region->x) + region->w <= context->gdi->width
+            && qint64(region->y) + region->h <= context->gdi->height) {
+            damage = QRect(region->x, region->y, region->w, region->h);
+        }
+        remote->owner->m_framePool.noteDamage(damage);
+    }
     const int result = remote->originalEndPaint ? remote->originalEndPaint(context) : true;
     if (remote->resizing || remote->graphicsPipelineActive)
         return result;

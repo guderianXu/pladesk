@@ -34,6 +34,7 @@ private slots:
     void continuousFramesCannotPostponeDeadline();
     void frameAtDeadlineCannotBeStarvedByLateWake();
     void earlyWakeReschedulesWithNewTicket();
+    void renewedTicketExpiresOnDirectPresentation();
     void lateWakeDoesNotCatchUp();
     void stopAndNewAttemptIsolateCallbacks();
     void duplicateWakeIsIgnored();
@@ -179,6 +180,27 @@ void FramePacerTest::earlyWakeReschedulesWithNewTicket()
     verifyAction(pacer.wake(attemptOne, original.ticket, start + period), Action::Ignore);
     verifyAction(pacer.wake(attemptOne, replacement.ticket, start + period),
                  Action::Present);
+}
+
+void FramePacerTest::renewedTicketExpiresOnDirectPresentation()
+{
+    FramePacer pacer;
+    pacer.start(attemptOne);
+    const TimePoint start{};
+    const auto period = FramePacer::framePeriod();
+    verifyAction(pacer.frameAvailable(attemptOne, start), Action::Present);
+    const auto first = pacer.frameAvailable(attemptOne, start);
+    const auto renewed = pacer.wake(attemptOne, first.ticket, start + period / 2);
+    verifyAction(renewed, Action::Schedule);
+    verifyAction(pacer.frameAvailable(attemptOne, start + period), Action::Present);
+
+    // Neither stale callback may consume the next pending presentation.
+    const auto next = pacer.frameAvailable(attemptOne, start + period);
+    verifyAction(next, Action::Schedule);
+    const auto deadline = start + period * 2;
+    verifyAction(pacer.wake(attemptOne, first.ticket, deadline), Action::Ignore);
+    verifyAction(pacer.wake(attemptOne, renewed.ticket, deadline), Action::Ignore);
+    verifyAction(pacer.wake(attemptOne, next.ticket, deadline), Action::Present);
 }
 
 void FramePacerTest::lateWakeDoesNotCatchUp()

@@ -32,14 +32,8 @@ QRectF fittedFrameRect(const QSizeF &itemSize, const QSize &frameSize)
             scaledHeight};
 }
 
-QPoint mapToRemotePoint(const QPointF &localPoint,
-                        const QSizeF &itemSize,
-                        const QSize &frameSize)
+static QPoint mapInsideRect(const QPointF &localPoint, const QRectF &target, const QSize &frameSize)
 {
-    const QRectF target = fittedFrameRect(itemSize, frameSize);
-    if (target.isEmpty())
-        return {};
-
     const qreal normalizedX = std::clamp(
         (localPoint.x() - target.left()) / target.width(), 0.0, 1.0);
     const qreal normalizedY = std::clamp(
@@ -49,6 +43,17 @@ QPoint mapToRemotePoint(const QPointF &localPoint,
             qRound(normalizedY * (frameSize.height() - 1))};
 }
 
+QPoint mapToRemotePoint(const QPointF &localPoint,
+                        const QSizeF &itemSize,
+                        const QSize &frameSize)
+{
+    const QRectF target = fittedFrameRect(itemSize, frameSize);
+    if (target.isEmpty())
+        return {};
+
+    return mapInsideRect(localPoint, target, frameSize);
+}
+
 std::optional<QPoint> mapToRemotePointIfInside(const QPointF &localPoint,
                                                const QSizeF &itemSize,
                                                const QSize &frameSize)
@@ -56,7 +61,7 @@ std::optional<QPoint> mapToRemotePointIfInside(const QPointF &localPoint,
     const QRectF target = fittedFrameRect(itemSize, frameSize);
     if (target.isEmpty() || !target.contains(localPoint))
         return std::nullopt;
-    return mapToRemotePoint(localPoint, itemSize, frameSize);
+    return mapInsideRect(localPoint, target, frameSize);
 }
 
 } // namespace remote::render

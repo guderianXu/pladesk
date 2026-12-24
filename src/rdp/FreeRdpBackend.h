@@ -5,6 +5,9 @@
 #include "rdp/RdpInputFocus.h"
 #include "rdp/RdpClipboardPasteGate.h"
 
+#include "rdp/RdpFramePool.h"
+#include "rdp/RdpInputQueue.h"
+
 #include <QImage>
 #include <QObject>
 #include <QString>
@@ -73,7 +76,7 @@ public:
 
     // Called by FreeRDP channel callbacks after a complete decoded graphics
     // frame has been composited into the software GDI buffer.
-    void publishFrame(rdpGdi *gdi, quint64 attemptId);
+    void publishFrame(rdpGdi *gdi, quint64 attemptId, bool usePaintDamage = false);
 
 signals:
     void connected(quint64 attemptId);
@@ -97,27 +100,14 @@ signals:
 private:
     friend class SessionControllerTest;
 
-    enum class InputKind { Focus, Key, Pointer, Resize, Clipboard };
-    struct InputEvent {
-        InputKind kind = InputKind::Key;
-        int qtKey = 0;
-        bool pressed = false;
-        bool autoRepeat = false;
-        bool bypassPasteGate = false;
-        QString text;
-        quint16 pointerFlags = 0;
-        quint16 x = 0;
-        quint16 y = 0;
-        quint32 width = 0;
-        quint32 height = 0;
-        quint32 desktopScaleFactor = 100;
-        quint64 attemptId = 0;
-    };
-
+    using InputKind = RdpInputKind;
+    using InputEvent = RdpInputEvent;
+    void enqueueInput(InputEvent event);
     void run(ConnectionRequest request, quint64 attemptId, WorkerStopToken stopToken);
     void processInput(rdpContext *context);
     void resetPublishedFrame(quint64 attemptId, quint32 width, quint32 height);
     void flushFallbackFrame(rdpContext *context);
+    void finishWorker(quint64 attemptId, const QString &error);
     void clearPendingIoForReconnect(quint64 attemptId);
     void clearLocalClipboard();
     void requestWorkerStop();
@@ -156,8 +146,8 @@ private:
     rdpContext *m_activeContext = nullptr;
 
     std::mutex m_inputMutex;
-    std::deque<InputEvent> m_inputQueue;
-    std::deque<InputEvent> m_deferredPasteInput;
+    RdpInputQueue m_inputQueue;
+    RdpInputQueue m_deferredPasteInput;
     RdpClipboardPasteGate m_pasteGate;
 
     std::mutex m_certificateMutex;
@@ -168,6 +158,7 @@ private:
     ClipboardPayload m_localClipboard;
     quint64 m_localClipboardAttemptId = 0;
 
+    RdpFramePool m_framePool;
     std::mutex m_frameMutex;
     QImage m_latestFrame;
     quint64 m_latestFrameAttemptId = 0;
