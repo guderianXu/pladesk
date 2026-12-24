@@ -132,7 +132,7 @@ cmake --install "${REMOTE_QTKEYCHAIN_BUILD}"
 
 printf '%s\n' \
     "Android ${REMOTE_ANDROID_ABI} dependencies installed in ${REMOTE_ANDROID_PREFIX}" \
-    "Configure Remote with:" \
+    "Configure PlaDesk with:" \
     "  export REMOTE_ANDROID_DEPS_ROOT=${REMOTE_ANDROID_PREFIX}" \
     "  cmake --preset android-arm64" \
     "  cmake --build --preset android-arm64" \

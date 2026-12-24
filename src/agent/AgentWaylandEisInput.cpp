@@ -32,7 +32,7 @@ struct AgentWaylandEisInput::Impl {
                 *error = QStringLiteral("无法创建 Wayland EIS 输入上下文。");
             return false;
         }
-        ei_configure_name(context, "Remote controlled desktop");
+        ei_configure_name(context, "PlaDesk controlled desktop");
         if (ei_setup_backend_fd(context, fd) < 0) {
             context = ei_unref(context);
             if (error)

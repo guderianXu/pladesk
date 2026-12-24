@@ -46,7 +46,7 @@ chown "root:$service_user" "$data_root"
 chmod 0710 "$data_root"
 install -d -m 0700 -o "$service_user" -g "$service_user" "$data_root/app" "$data_root/turn"
 install -d -m 0755 "$release_root/bin"
-install -m 0755 "$release_root/build-native/remote-server" "$release_root/bin/remote-server"
+install -m 0755 "$release_root/build-native/pladesk-server" "$release_root/bin/pladesk-server"
 if [[ ! -s "$data_root/turn/secret" ]]; then
     openssl rand -hex -out "$data_root/turn/secret" 32
 fi
@@ -78,7 +78,7 @@ chmod 0400 "$data_root/turn/turnserver.conf"
 if [[ ! -s "$data_root/tls/ca.crt" ]]; then
     openssl req -x509 -newkey rsa:3072 -nodes -sha256 -days 3650 \
         -keyout "$data_root/tls/ca.key" -out "$data_root/tls/ca.crt" \
-        -subj '/CN=Remote Personal Account CA' \
+        -subj '/CN=PlaDesk Personal Account CA' \
         -addext 'basicConstraints=critical,CA:TRUE,pathlen:0' \
         -addext 'keyUsage=critical,keyCertSign,cRLSign'
 fi
@@ -93,12 +93,12 @@ if [[ ! -s "$data_root/tls/server.crt" ]] \
 fi
 chmod 0600 "$data_root/tls/ca.key" "$data_root/tls/server.key"
 export REMOTE_SERVER_DATA_DIR="$data_root/app"
-if ! runuser -u "$service_user" -- "$release_root/bin/remote-server" has-owner; then
-    runuser -u "$service_user" -- "$release_root/bin/remote-server" init-owner --username "$owner_user"
+if ! runuser -u "$service_user" -- "$release_root/bin/pladesk-server" has-owner; then
+    runuser -u "$service_user" -- "$release_root/bin/pladesk-server" init-owner --username "$owner_user"
 fi
 cat > /etc/systemd/system/remote-agent.service <<UNIT
 [Unit]
-Description=Remote personal account service
+Description=PlaDesk personal account service
 After=network.target
 [Service]
 User=$service_user
@@ -109,7 +109,7 @@ Environment=REMOTE_SERVER_DATA_DIR=$data_root/app
 Environment=REMOTE_SERVER_WORKERS=2
 Environment=REMOTE_TURN_PUBLIC_HOST=$public_host
 Environment=REMOTE_TURN_SECRET_FILE=$data_root/turn/secret
-ExecStart=$release_root/bin/remote-server serve
+ExecStart=$release_root/bin/pladesk-server serve
 Restart=on-failure
 RestartSec=3
 NoNewPrivileges=true
@@ -122,7 +122,7 @@ WantedBy=multi-user.target
 UNIT
 cat > /etc/systemd/system/remote-agent-turn.service <<UNIT
 [Unit]
-Description=Remote authenticated TURN relay
+Description=PlaDesk authenticated TURN relay
 After=network.target
 [Service]
 User=$service_user
@@ -156,7 +156,7 @@ server {
         add_header Cache-Control "no-store" always;
         add_header X-Content-Type-Options nosniff always;
     }
-    location ~ ^/updates/windows-x64/((?:Remote-Setup-[0-9]+\.[0-9]+\.[0-9]+\.exe)|(?:remote-runtime-[0-9]+\.[0-9]+\.[0-9]+\.zip))$ {
+    location ~ ^/updates/windows-x64/((?:PlaDesk-Setup-[0-9]+\.[0-9]+\.[0-9]+\.exe)|(?:remote-runtime-[0-9]+\.[0-9]+\.[0-9]+\.zip))$ {
         alias /var/www/remote-agent-updates/windows-x64/\$1;
         default_type application/octet-stream;
         add_header Cache-Control "public, max-age=31536000, immutable" always;

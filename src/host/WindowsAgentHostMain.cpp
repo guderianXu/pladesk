@@ -1,5 +1,6 @@
 #include "agent/AgentAccountController.h"
 #include "agent/AgentFileTransferController.h"
+#include "config/ApplicationIdentity.h"
 #include "config/ServerConfiguration.h"
 #include "agent/AgentApiClient.h"
 #include "agent/AgentRemoteRuntime.h"
@@ -149,12 +150,11 @@ int runAgentHost(const LaunchArguments &arguments) {
         return ERROR_ACCESS_DENIED;
     remote::host::WindowsSecureDesktopClient::instance().configure(*arguments.bridgeNonce);
 
-    QByteArray executableName("remote-agent-host");
+    QByteArray executableName("pladesk-agent-host");
     char *qtArguments[] = {executableName.data(), nullptr};
     int qtArgumentCount = 1;
     QGuiApplication application(qtArgumentCount, qtArguments);
-    QCoreApplication::setOrganizationName(QStringLiteral("Remote"));
-    QCoreApplication::setApplicationName(QStringLiteral("Remote"));
+    remote::config::setApplicationIdentity();
 
     const QString logDirectory =
         QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
@@ -214,12 +214,12 @@ int runAgentHost(const LaunchArguments &arguments) {
                     .arg(fileTransfers.totalBytes());
             const std::wstring promptText = prompt.toStdWString();
             const int response = MessageBoxW(
-                nullptr, promptText.c_str(), L"Remote 文件传输",
+                nullptr, promptText.c_str(), L"PlaDesk 文件传输",
                 MB_YESNO | MB_ICONQUESTION | MB_TOPMOST | MB_SETFOREGROUND);
             if (response == IDYES) {
                 if (!fileTransfers.acceptIncomingToDownloads()) {
                     const std::wstring error = fileTransfers.errorMessage().toStdWString();
-                    MessageBoxW(nullptr, error.c_str(), L"Remote 文件传输失败",
+                    MessageBoxW(nullptr, error.c_str(), L"PlaDesk 文件传输失败",
                                 MB_OK | MB_ICONERROR | MB_TOPMOST | MB_SETFOREGROUND);
                 }
             } else {

@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$InstallRoot = "$env:ProgramFiles\Remote Host",
+    [string]$InstallRoot = "$env:ProgramFiles\PlaDesk Host",
     [switch]$Json,
     [switch]$RequireSecureDesktop,
     [switch]$RequireVirtualDisplay
@@ -23,7 +23,7 @@ function Get-LastServiceRunLog([string]$Path) {
     $lines = @(Get-Content -LiteralPath $Path -Tail 400)
     $lastStart = -1
     for ($index = 0; $index -lt $lines.Count; ++$index) {
-        if ($lines[$index] -match 'Remote Host service starting') {
+        if ($lines[$index] -match 'PlaDesk Host service starting') {
             $lastStart = $index
         }
     }
@@ -44,11 +44,11 @@ $driverStatus = Read-StatusFile (
 $service = Get-CimInstance Win32_Service -Filter "Name='$serviceName'" `
     -ErrorAction SilentlyContinue
 $serviceRunning = $null -ne $service -and $service.State -eq 'Running'
-$serviceExecutable = Join-Path $InstallRoot 'remote-host-service.exe'
-$agentExecutable = Join-Path $InstallRoot 'remote-agent-host.exe'
-$sessionExecutable = Join-Path $InstallRoot 'remote-session-host.exe'
+$serviceExecutable = Join-Path $InstallRoot 'pladesk-host-service.exe'
+$agentExecutable = Join-Path $InstallRoot 'pladesk-agent-host.exe'
+$sessionExecutable = Join-Path $InstallRoot 'pladesk-session-host.exe'
 
-$logPath = Join-Path $env:ProgramData 'Remote\host-service.log'
+$logPath = Join-Path $env:ProgramData 'PlaDesk\host-service.log'
 $serviceRunLog = @(Get-LastServiceRunLog $logPath)
 $defaultBridgeReady = $serviceRunLog -match 'Host ready on Default desktop'
 $winlogonBridgeReady = $serviceRunLog -match 'Host ready on Winlogon desktop'
@@ -60,7 +60,7 @@ try {
     $driverPackage = Get-WindowsDriver -Online -ErrorAction Stop | Where-Object {
         ($_.OriginalFileName -and
          [IO.Path]::GetFileName($_.OriginalFileName) -ieq 'RemoteIddDriver.inf') -or
-        ($_.ProviderName -eq 'Remote' -and $_.ClassName -eq 'Display')
+        ($_.ProviderName -eq 'PlaDesk' -and $_.ClassName -eq 'Display')
     } | Select-Object -First 1
 } catch {
     $driverQueryError = $_.Exception.Message
@@ -77,7 +77,7 @@ $catalogProductionSigned = $null -ne $catalogSignature -and
 
 $virtualDisplayDevice = Get-CimInstance Win32_PnPEntity -ErrorAction SilentlyContinue |
     Where-Object {
-        $_.Name -eq 'Remote Virtual Display' -or
+        $_.Name -eq 'PlaDesk Virtual Display' -or
         $_.DeviceID -match 'RemoteVirtualDisplay' -or
         ($_.HardwareID -join ';') -match 'RemoteVirtualDisplay'
     } | Select-Object -First 1
@@ -130,7 +130,7 @@ $result = [ordered]@{
 if ($Json) {
     $result | ConvertTo-Json -Depth 5
 } else {
-    Write-Host "Remote Windows 能力检查（版本 $version）"
+    Write-Host "PlaDesk Windows 能力检查（版本 $version）"
     Write-Host "  Host 服务：$(if ($serviceRunning) { '运行中' } else { '未运行' })"
     Write-Host "  锁屏登录：$(if ($secureDesktopReady) { '已就绪' } else { '未就绪' })"
     Write-Host "  独立分辨率：$(if ($virtualDisplayReady) { '已就绪' } else { '未就绪' })"

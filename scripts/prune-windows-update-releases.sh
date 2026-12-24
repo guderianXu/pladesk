@@ -15,7 +15,7 @@ fi
 
 mapfile -t releases < <(
     find "$directory" -maxdepth 1 -type f -regextype posix-extended \
-        -regex '.*/Remote-Setup-[0-9]+\.[0-9]+\.[0-9]+\.exe' -printf '%f\n' |
+        -regex '.*/PlaDesk-Setup-[0-9]+\.[0-9]+\.[0-9]+\.exe' -printf '%f\n' |
         sort -V
 )
 

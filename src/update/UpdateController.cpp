@@ -179,14 +179,14 @@ void UpdateController::downloadUpdate() {
     clearDownload();
     const QString stagingDirectory =
         QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation))
-            .filePath(QStringLiteral("Remote/updates"));
+            .filePath(QStringLiteral("PlaDesk/updates"));
     if (!QDir().mkpath(stagingDirectory)) {
         setState(State::Failed, {}, QStringLiteral("无法创建安全的更新暂存目录。"));
         return;
     }
     m_stagedPath =
         QDir(stagingDirectory)
-            .filePath(QStringLiteral("Remote-Setup-%1.exe").arg(m_manifest.version));
+            .filePath(QStringLiteral("PlaDesk-Setup-%1.exe").arg(m_manifest.version));
     m_downloadFile.setFileName(m_stagedPath);
     if (!m_downloadFile.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         setState(State::Failed, {}, QStringLiteral("无法在程序目录暂存更新，请检查写入权限。"));
@@ -240,8 +240,8 @@ void UpdateController::installAndRestart() {
     const QString executable = QCoreApplication::applicationFilePath();
     const QFileInfo executableInfo(executable);
     const QString staged = QFileInfo(m_stagedPath).absoluteFilePath();
-    const QString expectedName = QStringLiteral("Remote-Setup-%1.exe").arg(m_manifest.version);
-    if (executableInfo.fileName().compare(QStringLiteral("remote.exe"), Qt::CaseInsensitive) != 0 ||
+    const QString expectedName = QStringLiteral("PlaDesk-Setup-%1.exe").arg(m_manifest.version);
+    if (executableInfo.fileName().compare(QStringLiteral("pladesk.exe"), Qt::CaseInsensitive) != 0 ||
         m_manifest.artifactKind != UpdateManifest::ArtifactKind::Installer ||
         QFileInfo(staged).fileName() != expectedName || !QFileInfo::exists(staged) ||
         m_manifest.sha256.size() != 64) {
@@ -270,7 +270,7 @@ void UpdateController::installAndRestart() {
     }
     if (launch.hProcess)
         CloseHandle(launch.hProcess);
-    setState(State::Idle, QStringLiteral("正在启动安装包；授权后将替换旧版并重新打开 Remote…"));
+    setState(State::Idle, QStringLiteral("正在启动安装包；授权后将替换旧版并重新打开 PlaDesk…"));
     QCoreApplication::quit();
 #endif
 }

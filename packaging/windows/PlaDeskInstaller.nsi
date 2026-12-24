@@ -16,11 +16,11 @@ ManifestDPIAware true
   !error "REMOTE_ICON is required"
 !endif
 
-Name "Remote"
-Caption "安装 Remote ${REMOTE_VERSION}"
+Name "PlaDesk"
+Caption "安装 PlaDesk ${REMOTE_VERSION}"
 OutFile "${REMOTE_OUTPUT}"
-InstallDir "$PROGRAMFILES64\Remote Host"
-BrandingText "Remote ${REMOTE_VERSION}"
+InstallDir "$PROGRAMFILES64\PlaDesk Host"
+BrandingText "PlaDesk ${REMOTE_VERSION}"
 Icon "${REMOTE_ICON}"
 WindowIcon on
 SetCompressor /SOLID lzma
@@ -28,30 +28,30 @@ ShowInstDetails show
 AutoCloseWindow true
 
 VIProductVersion "${REMOTE_VERSION}.0"
-VIAddVersionKey /LANG=2052 "ProductName" "Remote"
-VIAddVersionKey /LANG=2052 "FileDescription" "Remote 安装程序"
+VIAddVersionKey /LANG=2052 "ProductName" "PlaDesk"
+VIAddVersionKey /LANG=2052 "FileDescription" "PlaDesk 安装程序"
 VIAddVersionKey /LANG=2052 "FileVersion" "${REMOTE_VERSION}"
 VIAddVersionKey /LANG=2052 "ProductVersion" "${REMOTE_VERSION}"
-VIAddVersionKey /LANG=2052 "CompanyName" "Remote"
+VIAddVersionKey /LANG=2052 "CompanyName" "PlaDesk"
 
 Page instfiles
 
-Section "安装 Remote"
+Section "安装 PlaDesk"
   InitPluginsDir
-  SetOutPath "$PLUGINSDIR\Remote"
+  SetOutPath "$PLUGINSDIR\PlaDesk"
   File /r "${REMOTE_RUNTIME_DIR}/*.*"
 
   IfSilent silent_install interactive_install
 interactive_install:
-  ExecWait '"$PLUGINSDIR\Remote\remote-install.exe"' $0
+  ExecWait '"$PLUGINSDIR\PlaDesk\pladesk-install.exe"' $0
   Goto install_finished
 silent_install:
-  ExecWait '"$PLUGINSDIR\Remote\remote-install.exe" --silent' $0
+  ExecWait '"$PLUGINSDIR\PlaDesk\pladesk-install.exe" --silent' $0
 install_finished:
   ${If} $0 != 0
     IfSilent silent_failure interactive_failure
 interactive_failure:
-    MessageBox MB_ICONSTOP|MB_OK "Remote 安装没有完成，错误代码：$0。原有版本（如有）已重新打开。"
+    MessageBox MB_ICONSTOP|MB_OK "PlaDesk 安装没有完成，错误代码：$0。原有版本（如有）已重新打开。"
 silent_failure:
     SetErrorLevel $0
     Abort

@@ -7,7 +7,7 @@ import QtQuick.Window
 // qmllint disable import
 import QtQuick.Dialogs
 // qmllint enable import
-import Remote
+import PlaDesk
 import "components"
 
 // sessionController and keyboardCapture are supplied by C++.
@@ -20,8 +20,8 @@ ApplicationWindow {
     height: 820
     visible: true
     title: sessionController.sessionVisible
-           ? "Remote — " + sessionController.activeHost
-           : agentSessionVisible ? "Remote — " + agentPeerName : "Remote"
+           ? "PlaDesk — " + sessionController.activeHost
+           : agentSessionVisible ? "PlaDesk — " + agentPeerName : "PlaDesk"
     color: Theme.background
 
     property var accountController: typeof agentAccountController === "undefined"
@@ -313,7 +313,7 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             spacing: 3
                             Text {
-                                text: "Remote"
+                                text: "PlaDesk"
                                 color: Theme.text
                                 font.pixelSize: window.compactLandscape ? 24 : 28
                                 font.weight: Font.DemiBold
@@ -993,8 +993,8 @@ ApplicationWindow {
                             anchors.horizontalCenter: parent.horizontalCenter
                             width: parent.width
                             text: window.agentRuntime.actualDesktopState === "disconnected"
-                                  ? "Remote 正在等待被控端的交互会话恢复。"
-                                  : "当前连接由前台兼容模式接管，未接入主机服务安全桌面；请在被控端安装或重启 Remote Host 服务后重新连接。"
+                                  ? "PlaDesk 正在等待被控端的交互会话恢复。"
+                                  : "当前连接由前台兼容模式接管，未接入主机服务安全桌面；请在被控端安装或重启 PlaDesk Host 服务后重新连接。"
                             color: Theme.textMuted
                             font.pixelSize: 12
                             wrapMode: Text.Wrap

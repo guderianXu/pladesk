@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$InstallRoot = "$env:ProgramFiles\Remote Host"
+    [string]$InstallRoot = "$env:ProgramFiles\PlaDesk Host"
 )
 
 $ErrorActionPreference = 'Stop'
@@ -29,38 +29,38 @@ if ($existing) {
     $existing.WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Stopped,
                             [TimeSpan]::FromSeconds(15))
     & sc.exe delete $serviceName | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'Failed to delete the Remote Host service.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Failed to delete the PlaDesk Host service.' }
 }
 
-# Remove only Remote's own display package. Third-party/shared drivers such as
+# Remove only PlaDesk's own display package. Third-party/shared drivers such as
 # ViGEmBus are intentionally left alone.
 $remoteDisplayDrivers = Get-WindowsDriver -Online -ErrorAction SilentlyContinue | Where-Object {
     ($_.OriginalFileName -and
      [IO.Path]::GetFileName($_.OriginalFileName) -ieq 'RemoteIddDriver.inf') -or
-    ($_.ProviderName -eq 'Remote' -and $_.ClassName -eq 'Display')
+    ($_.ProviderName -eq 'PlaDesk' -and $_.ClassName -eq 'Display')
 }
 foreach ($driver in $remoteDisplayDrivers) {
     if ($driver.Driver -match '^oem\d+\.inf$') {
         & pnputil.exe /delete-driver $driver.Driver /uninstall /force | Out-Null
         if ($LASTEXITCODE -ne 0) {
-            Write-Warning "Could not remove Remote virtual display driver $($driver.Driver)."
+            Write-Warning "Could not remove PlaDesk virtual display driver $($driver.Driver)."
         }
     }
 }
 if (Test-Path -LiteralPath $InstallRoot -PathType Container) {
     Remove-Item -LiteralPath $InstallRoot -Recurse -Force
 }
-$shortcutPath = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Remote.lnk'
+$shortcutPath = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\PlaDesk.lnk'
 Remove-Item -LiteralPath $shortcutPath -Force -ErrorAction SilentlyContinue
-$uninstallShortcutPath = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Uninstall Remote.lnk'
+$uninstallShortcutPath = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Uninstall PlaDesk.lnk'
 Remove-Item -LiteralPath $uninstallShortcutPath -Force -ErrorAction SilentlyContinue
 $commonDesktop = [Environment]::GetFolderPath(
     [Environment+SpecialFolder]::CommonDesktopDirectory)
 if ([string]::IsNullOrWhiteSpace($commonDesktop)) {
     $commonDesktop = Join-Path $env:PUBLIC 'Desktop'
 }
-$desktopShortcutPath = Join-Path $commonDesktop 'Remote.lnk'
+$desktopShortcutPath = Join-Path $commonDesktop 'PlaDesk.lnk'
 Remove-Item -LiteralPath $desktopShortcutPath -Force -ErrorAction SilentlyContinue
-Remove-Item -LiteralPath 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Remote' `
+Remove-Item -LiteralPath 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PlaDesk' `
     -Recurse -Force -ErrorAction SilentlyContinue
-Write-Host 'Remote Host service uninstalled.'
+Write-Host 'PlaDesk Host service uninstalled.'

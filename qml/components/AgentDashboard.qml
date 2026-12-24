@@ -3,7 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Remote
+import PlaDesk
 
 Item {
     id: root
@@ -159,7 +159,7 @@ Item {
                             spacing: 2
                             Text {
                                 Layout.fillWidth: true
-                                text: "Remote " + String(root.updater.availableVersion) + " 可用"
+                                text: "PlaDesk " + String(root.updater.availableVersion) + " 可用"
                                 color: Theme.text
                                 font.pixelSize: 14
                                 font.weight: Font.DemiBold
@@ -521,7 +521,7 @@ Item {
                         Layout.fillWidth: true
                         visible: root.localEnrolled
                         text: root.agentSession && root.agentSession.allowRemoteAccess
-                              ? "添加到账户后默认开启；Remote 运行时，账户内其他电脑可直接连接。"
+                              ? "添加到账户后默认开启；PlaDesk 运行时，账户内其他电脑可直接连接。"
                               : "自动允许已关闭；连接本机前需要在这里手动接受请求。"
                         color: root.agentSession && root.agentSession.allowRemoteAccess
                                ? Theme.textMuted : Theme.warning
@@ -647,7 +647,7 @@ Item {
                 Text {
                     Layout.fillWidth: true
                     visible: root.account && root.account.devices.remoteCount > 0
-                    text: qsTr("选择一台在线电脑并点击“远程连接”。已添加到账户的电脑默认自动允许，被控端只需保持 Remote 运行。")
+                    text: qsTr("选择一台在线电脑并点击“远程连接”。已添加到账户的电脑默认自动允许，被控端只需保持 PlaDesk 运行。")
                     color: Theme.textMuted
                     font.pixelSize: 12
                     wrapMode: Text.Wrap

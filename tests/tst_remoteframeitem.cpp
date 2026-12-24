@@ -246,7 +246,7 @@ ApplicationWindow {
     id: owner
     width: 900; height: 700; visible: true
     flags: Qt.Window | Qt.FramelessWindowHint
-    title: "Remote input regression"
+    title: "PlaDesk input regression"
     header: WindowChrome {
         objectName: "chrome"
         targetWindow: owner

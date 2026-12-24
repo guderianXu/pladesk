@@ -12,15 +12,15 @@
     <uses-feature android:name="android.hardware.vulkan.level" android:required="false" />
 
     <application android:name="org.qtproject.qt.android.bindings.QtApplication"
-                 android:label="Remote"
+                 android:label="PlaDesk"
                  android:icon="@drawable/ic_remote"
                  android:allowBackup="false"
                  android:hardwareAccelerated="true"
                  android:allowNativeHeapPointerTagging="false"
                  android:extractNativeLibs="true"
-                 android:theme="@style/RemoteTheme">
+                 android:theme="@style/PlaDeskTheme">
         <activity android:name="org.qtproject.qt.android.bindings.QtActivity"
-                  android:label="Remote"
+                  android:label="PlaDesk"
                   android:screenOrientation="unspecified"
                   android:launchMode="singleTop"
                   android:exported="true"

@@ -56,9 +56,9 @@ bool CredentialHasher::verify(const std::string_view password, const PasswordDig
 
 void CredentialHasher::validatePassword(const std::string_view password) {
     if (password.size() < 11)
-        throw std::invalid_argument("Remote owner password must contain at least 11 bytes");
+        throw std::invalid_argument("PlaDesk owner password must contain at least 11 bytes");
     if (password.size() > 1'024)
-        throw std::invalid_argument("Remote owner password is too long");
+        throw std::invalid_argument("PlaDesk owner password is too long");
 }
 
 void CredentialHasher::clear(std::string &secret) noexcept {

@@ -10,7 +10,7 @@ class QWindow;
 namespace remote::platform {
 
 // A single hardware GPU and a single screen are the only topology for which
-// Remote automatically opts into Vulkan. Multi-output and hybrid-GPU sessions
+// PlaDesk automatically opts into Vulkan. Multi-output and hybrid-GPU sessions
 // keep Qt Quick on OpenGL, avoiding a Vulkan presentation path across outputs.
 bool shouldPreferVulkan(int screenCount, std::size_t hardwareGpuCount);
 
@@ -47,7 +47,7 @@ bool markWindowClientSideDecorated(QWindow *window);
 // on mixed-scale multi-output desktops. A managed DOCK window without a strut
 // avoids both behaviours: it may cover the selected output and still keeps
 // normal focus/minimize semantics. This controller owns the temporary EWMH
-// type transition used by Remote's XWayland compatibility fullscreen.
+// type transition used by PlaDesk's XWayland compatibility fullscreen.
 class WindowPresentationController final : public QObject {
     Q_OBJECT
 

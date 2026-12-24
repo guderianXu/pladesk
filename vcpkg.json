@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
-  "name": "remote-rdp-client",
+  "name": "pladesk-rdp-client",
   "version-semver": "0.8.15",
   "description": "A minimal cross-platform Qt and FreeRDP client for desktop and Android",
   "dependencies": [

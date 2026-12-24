@@ -26,12 +26,12 @@ RUN apt-get update \
     && groupadd --gid 10001 remote-server \
     && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin remote-server
 
-COPY --from=build /build/remote-server /usr/local/bin/remote-server
+COPY --from=build /build/pladesk-server /usr/local/bin/pladesk-server
 
 USER 10001:10001
 ENV REMOTE_SERVER_BIND=0.0.0.0 \
     REMOTE_SERVER_PORT=8080 \
     REMOTE_SERVER_DATA_DIR=/var/lib/remote-server
 EXPOSE 8080
-ENTRYPOINT ["/usr/local/bin/remote-server"]
+ENTRYPOINT ["/usr/local/bin/pladesk-server"]
 CMD ["serve"]

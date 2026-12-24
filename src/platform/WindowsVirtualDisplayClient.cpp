@@ -18,7 +18,7 @@
 namespace remote::platform {
 namespace {
 
-// {9F7DE716-748A-4DF7-8A11-3A5DE2A98475}. This is Remote-owned and must also
+// {9F7DE716-748A-4DF7-8A11-3A5DE2A98475}. This is PlaDesk-owned and must also
 // be declared by the signed driver's INF/device-interface registration.
 constexpr GUID RemoteVirtualDisplayInterface = {
     0x9f7de716, 0x748a, 0x4df7, {0x8a, 0x11, 0x3a, 0x5d, 0xe2, 0xa9, 0x84, 0x75}};
@@ -102,7 +102,7 @@ bool WindowsVirtualDisplayClient::refresh() {
     HDEVINFO devices = SetupDiGetClassDevsW(&RemoteVirtualDisplayInterface, nullptr, nullptr,
                                             DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
     if (devices == INVALID_HANDLE_VALUE) {
-        m_diagnostic = windowsError(QStringLiteral("无法枚举 Remote 虚拟显示驱动"));
+        m_diagnostic = windowsError(QStringLiteral("无法枚举 PlaDesk 虚拟显示驱动"));
         return false;
     }
     SP_DEVICE_INTERFACE_DATA interfaceData{};
@@ -110,7 +110,7 @@ bool WindowsVirtualDisplayClient::refresh() {
     if (!SetupDiEnumDeviceInterfaces(devices, nullptr, &RemoteVirtualDisplayInterface, 0,
                                      &interfaceData)) {
         SetupDiDestroyDeviceInfoList(devices);
-        m_diagnostic = QStringLiteral("未安装经过签名的 Remote 虚拟显示驱动。");
+        m_diagnostic = QStringLiteral("未安装经过签名的 PlaDesk 虚拟显示驱动。");
         return false;
     }
     DWORD required = 0;

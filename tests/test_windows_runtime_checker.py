@@ -36,7 +36,7 @@ class PEImportsTests(unittest.TestCase):
         with patch.object(checker.subprocess, "run", return_value=objdump_result(
             stdout, stderr, returncode
         )):
-            return checker.pe_imports(Path("/package/remote.exe"))
+            return checker.pe_imports(Path("/package/pladesk.exe"))
 
     def test_parses_realistic_objdump_imports_and_deduplicates(self):
         output = PE_HEADER + IMPORT_TABLE + EMPTY_DELAY_TABLE + """
@@ -49,7 +49,7 @@ The Import Tables (interpreted .rdata section contents)
         DLL Name: Qt6Core.dll
         DLL Name: KERNEL32.dll
 """
-        path = Path("/package/remote.exe")
+        path = Path("/package/pladesk.exe")
         with patch.object(checker.subprocess, "run", return_value=objdump_result(output)) as run:
             self.assertEqual(checker.pe_imports(path),
                              {"KERNEL32.dll", "Qt6Core.dll"})
@@ -113,11 +113,11 @@ class PackageClosureTests(unittest.TestCase):
         return Mock(side_effect=lambda path: set(imports.get(path.relative_to(self.root).as_posix(), ())))
 
     def test_package_root_and_importer_directory_resolve_case_insensitively(self):
-        for name in ("remote.EXE", "Qt6Core.DLL", "plugins/platforms/qwindows.dll",
+        for name in ("pladesk.EXE", "Qt6Core.DLL", "plugins/platforms/qwindows.dll",
                      "plugins/platforms/helper.DLL"):
             self.add_file(name)
         inspect = self.inspect_map({
-            "remote.EXE": {"qt6core.dll", "KERNEL32.dll"},
+            "pladesk.EXE": {"qt6core.dll", "KERNEL32.dll"},
             "plugins/platforms/qwindows.dll": {"QT6CORE.DLL", "HELPER.dll"},
         })
         count, errors = checker.check_package(self.root, inspect=inspect)
@@ -125,23 +125,23 @@ class PackageClosureTests(unittest.TestCase):
         self.assertEqual(inspect.call_count, 4)
 
     def test_missing_non_system_import_is_reported(self):
-        self.add_file("remote.exe")
+        self.add_file("pladesk.exe")
         count, errors = checker.check_package(self.root, inspect=self.inspect_map({
-            "remote.exe": {"Qt6Core.dll", "libstdc++-6.dll", "vcruntime140.dll"},
+            "pladesk.exe": {"Qt6Core.dll", "libstdc++-6.dll", "vcruntime140.dll"},
         }))
         self.assertEqual(count, 1)
         self.assertEqual(set(errors), {
-            f"remote.exe: missing non-system import {name}"
+            f"pladesk.exe: missing non-system import {name}"
             for name in ("Qt6Core.dll", "libstdc++-6.dll", "vcruntime140.dll")
         })
 
     def test_other_package_directories_do_not_satisfy_imports(self):
-        for name in ("remote.exe", "plugins/platforms/qwindows.dll",
+        for name in ("pladesk.exe", "plugins/platforms/qwindows.dll",
                      "plugins/platforms/helper.dll", "plugins/parent.dll",
                      "plugins/imageformats/cousin.dll"):
             self.add_file(name)
         _, errors = checker.check_package(self.root, inspect=self.inspect_map({
-            "remote.exe": {"helper.dll"},
+            "pladesk.exe": {"helper.dll"},
             "plugins/platforms/qwindows.dll": {"parent.dll", "cousin.dll"},
         }))
         self.assertEqual(len(errors), 3, errors)
@@ -149,25 +149,25 @@ class PackageClosureTests(unittest.TestCase):
             self.assertTrue(any(f"missing non-system import {name}" in error for error in errors))
 
     def test_host_path_does_not_satisfy_imports(self):
-        self.add_file("remote.exe")
+        self.add_file("pladesk.exe")
         host = Path(self.temporary.name) / "host-libraries"
         host.mkdir()
         (host / "external.dll").write_bytes(b"unrelated host DLL")
         with patch.dict(os.environ, {"PATH": str(host)}):
             _, errors = checker.check_package(self.root, inspect=self.inspect_map({
-                "remote.exe": {"external.dll"},
+                "pladesk.exe": {"external.dll"},
             }))
-        self.assertEqual(errors, ["remote.exe: missing non-system import external.dll"])
+        self.assertEqual(errors, ["pladesk.exe: missing non-system import external.dll"])
 
     def test_system_and_exact_api_set_allowlist_does_not_accept_arbitrary_prefixes(self):
-        self.add_file("remote.exe")
+        self.add_file("pladesk.exe")
         _, errors = checker.check_package(self.root, inspect=self.inspect_map({
-            "remote.exe": {"KERNEL32.DLL", "API-MS-WIN-CRT-RUNTIME-L1-1-0.DLL",
+            "pladesk.exe": {"KERNEL32.DLL", "API-MS-WIN-CRT-RUNTIME-L1-1-0.DLL",
                            "api-ms-win-fake-l1-1-0.dll", "ext-ms-win-fake-l1-1-0.dll"},
         }))
         self.assertEqual(set(errors), {
-            "remote.exe: missing non-system import api-ms-win-fake-l1-1-0.dll",
-            "remote.exe: missing non-system import ext-ms-win-fake-l1-1-0.dll",
+            "pladesk.exe: missing non-system import api-ms-win-fake-l1-1-0.dll",
+            "pladesk.exe: missing non-system import ext-ms-win-fake-l1-1-0.dll",
         })
 
     def test_case_insensitive_filename_collision_is_rejected(self):
@@ -180,7 +180,7 @@ class PackageClosureTests(unittest.TestCase):
         self.assertTrue(any("case-insensitive filename collision" in error for error in errors))
 
     def test_unreferenced_non_pe_dll_is_still_rejected(self):
-        self.add_file("remote.exe")
+        self.add_file("pladesk.exe")
         self.add_file("plugins/not-pe.DLL")
 
         def output_for_file(command, **kwargs):
@@ -194,7 +194,7 @@ class PackageClosureTests(unittest.TestCase):
         self.assertEqual(errors, [f"{Path('plugins/not-pe.DLL')}: not a PE executable image"])
 
     def test_inspection_errors_are_reported_instead_of_crashing(self):
-        self.add_file("remote.exe")
+        self.add_file("pladesk.exe")
         for error in (FileNotFoundError("objdump not found"),
                       subprocess.TimeoutExpired("objdump", 30),
                       ValueError("cannot inspect PE image")):
@@ -202,13 +202,13 @@ class PackageClosureTests(unittest.TestCase):
                 count, errors = checker.check_package(self.root, inspect=Mock(side_effect=error))
                 self.assertEqual(count, 1)
                 self.assertEqual(len(errors), 1)
-                self.assertIn("remote.exe:", errors[0])
+                self.assertIn("pladesk.exe:", errors[0])
                 self.assertIn(str(error), errors[0])
 
     def test_import_paths_are_not_resolved_outside_package(self):
-        self.add_file("remote.exe")
+        self.add_file("pladesk.exe")
         _, errors = checker.check_package(self.root, inspect=self.inspect_map({
-            "remote.exe": {"../outside.dll", r"..\outside.dll", "C:outside.dll"},
+            "pladesk.exe": {"../outside.dll", r"..\outside.dll", "C:outside.dll"},
         }))
         self.assertEqual(len(errors), 3)
         self.assertTrue(all("unsupported import path" in error for error in errors))
@@ -217,7 +217,7 @@ class PackageClosureTests(unittest.TestCase):
         self.assertEqual(checker.check_package(self.root), (0, ["no .exe or .dll images found"]))
 
     def test_main_reports_success_and_failure_exit_codes(self):
-        self.add_file("remote.exe")
+        self.add_file("pladesk.exe")
         cases = ((objdump_result(), 0, "closure OK"),
                  (objdump_result(PE_HEADER + IMPORT_TABLE + " DLL Name: missing.dll\n"),
                   1, "missing non-system import missing.dll"),

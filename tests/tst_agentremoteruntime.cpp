@@ -565,12 +565,12 @@ void AgentRemoteRuntimeTest::diagnosticExportIsLocalAndExcludesFreeText() {
 
     QTemporaryDir directory;
     QVERIFY(directory.isValid());
-    const QString path = directory.filePath(QStringLiteral("remote-diagnostic.txt"));
+    const QString path = directory.filePath(QStringLiteral("pladesk-diagnostic.txt"));
     QVERIFY(fixture.runtime.exportDiagnosticSummary(QUrl::fromLocalFile(path)));
     QFile output(path);
     QVERIFY(output.open(QIODevice::ReadOnly));
     const QByteArray contents = output.readAll();
-    QVERIFY(contents.contains("Remote diagnostic v1"));
+    QVERIFY(contents.contains("PlaDesk diagnostic v1"));
     QVERIFY(contents.contains("codec=H.264"));
     QVERIFY(contents.contains("hasDiagnostic=1"));
     QVERIFY(!contents.contains("sample-account"));

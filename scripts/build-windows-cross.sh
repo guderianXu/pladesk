@@ -118,7 +118,7 @@ cmake -S "$project_root" -B "$build_dir" -G Ninja \
     -DVCPKG_TARGET_ARCHITECTURE=x64 \
     -DVCPKG_CHAINLOAD_TOOLCHAIN_FILE="${vcpkg_root}/scripts/toolchains/mingw.cmake" \
     -DQT_HOST_PATH="${install_prefix}/${host_triplet}"
-cmake --build "$build_dir" --parallel "$jobs" --target remote remote-updater remote-host-service remote-agent-host remote-session-host remote-install remote-uninstall
+cmake --build "$build_dir" --parallel "$jobs" --target pladesk pladesk-updater pladesk-host-service pladesk-agent-host pladesk-session-host pladesk-install pladesk-uninstall
 cmake --build "$build_dir" --parallel "$jobs"
 ctest --test-dir "$build_dir" -N
 printf 'Isolated prefix SHA-256 snapshot:\n'

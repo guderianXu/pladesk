@@ -263,7 +263,7 @@ ApiResponse ApiService::handle(ApiRequest request) {
         JsonObject body;
         body["serverId"] = m_identity.id();
         body["protocolVersion"] = 1;
-        body["product"] = "Remote Self-Hosted";
+        body["product"] = "PlaDesk Self-Hosted";
         body["deviceOnlineLeaseSeconds"] = DeviceStore::OnlineLeaseSeconds;
         body["sessionOfferLifetimeSeconds"] = DeviceStore::SessionLifetimeSeconds;
         return json(200, jsonString(body));
@@ -322,7 +322,7 @@ ApiResponse ApiService::handle(ApiRequest request) {
         if (m_accounts.ownerExists()) {
             clearSecrets();
             return errorResponse(409, "already_initialized",
-                                 "The Remote owner account is already initialized.");
+                                 "The PlaDesk owner account is already initialized.");
         }
         auto expected = readSetupSecret(m_setupSecretFile);
         if (!expected) {

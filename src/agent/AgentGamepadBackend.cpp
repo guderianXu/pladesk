@@ -233,9 +233,9 @@ class VigemSink final : public AgentGamepadSink {
     static QString describeError(const VIGEM_ERROR error) {
         switch (error) {
         case VIGEM_ERROR_BUS_NOT_FOUND:
-            return QStringLiteral("未检测到 ViGEmBus 虚拟手柄驱动；请重新运行 Remote 安装程序。");
+            return QStringLiteral("未检测到 ViGEmBus 虚拟手柄驱动；请重新运行 PlaDesk 安装程序。");
         case VIGEM_ERROR_BUS_VERSION_MISMATCH:
-            return QStringLiteral("ViGEmBus 与 Remote 的虚拟手柄客户端版本不兼容。");
+            return QStringLiteral("ViGEmBus 与 PlaDesk 的虚拟手柄客户端版本不兼容。");
         case VIGEM_ERROR_NO_FREE_SLOT:
             return QStringLiteral("Windows 没有可用的虚拟手柄槽位。");
         case VIGEM_ERROR_BUS_ACCESS_FAILED:
@@ -547,7 +547,7 @@ class UinputSink final : public AgentGamepadSink {
         if (fd < 0)
             return {
                 false, QStringLiteral("Linux uinput"),
-                QStringLiteral("无法打开 /dev/uinput；请加载 uinput 模块并授予 Remote 写权限。")};
+                QStringLiteral("无法打开 /dev/uinput；请加载 uinput 模块并授予 PlaDesk 写权限。")};
         ::close(fd);
         return {true, QStringLiteral("Linux uinput / Xbox 360"), {}};
     }
@@ -635,7 +635,7 @@ class UinputSink final : public AgentGamepadSink {
         setup.id.bustype = BUS_USB;
         setup.id.vendor = 0x045e;
         setup.id.product = 0x028e;
-        std::snprintf(setup.name, UINPUT_MAX_NAME_SIZE, "Remote Xbox 360 Controller %u", slot + 1);
+        std::snprintf(setup.name, UINPUT_MAX_NAME_SIZE, "PlaDesk Xbox 360 Controller %u", slot + 1);
         if (::ioctl(fd, UI_DEV_SETUP, &setup) < 0 || ::ioctl(fd, UI_DEV_CREATE) < 0) {
             if (error)
                 *error = QStringLiteral("创建 Linux 虚拟手柄失败：%1")

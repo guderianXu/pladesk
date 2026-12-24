@@ -72,5 +72,5 @@ cmake --install "${REMOTE_FREERDP_BUILD}"
 
 printf '%s\n' \
     "FreeRDP ${REMOTE_FREERDP_VERSION} installed in ${REMOTE_FREERDP_PREFIX}" \
-    "Configure Remote with:" \
+    "Configure PlaDesk with:" \
     "  cmake -S ${REMOTE_PROJECT_ROOT} -B ${REMOTE_PROJECT_ROOT}/build-h264 -G Ninja -DREMOTE_FREERDP_ROOT=${REMOTE_FREERDP_PREFIX}"

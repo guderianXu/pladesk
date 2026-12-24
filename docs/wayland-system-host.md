@@ -1,6 +1,6 @@
 # Ubuntu Wayland system-host boundary
 
-Remote has two deliberately separate Wayland host paths. They must never share
+PlaDesk has two deliberately separate Wayland host paths. They must never share
 or overstate capabilities.
 
 ## Logged-in desktop path
@@ -32,7 +32,7 @@ the user's sockets are both invalid designs. The production system path needs:
    after authentication, with all pressed input released and old frame/input
    handles revoked.
 
-Remote account credentials authenticate Remote's signalling service. They are
+PlaDesk account credentials authenticate PlaDesk's signalling service. They are
 not Linux login credentials and are never forwarded to GDM. The controller
 types the operating-system password into the real login surface.
 
@@ -44,7 +44,7 @@ forbidden.
 
 GNOME Remote Login can already create and hand over a GDM greeter for RDP clients,
 but it does not expose raw frames or input handles to an unrelated Agent protocol.
-Remote must either implement an audited GNOME/GRD integration accepted by that
+PlaDesk must either implement an audited GNOME/GRD integration accepted by that
 component or tunnel a complete authenticated RDP connection. Merely detecting
 `grdctl --system status` is a prerequisite diagnostic, not an implementation.
 
@@ -52,7 +52,7 @@ component or tunnel a complete authenticated RDP connection. Merely detecting
 
 - cold boot at GDM can be viewed and controlled without a locally logged-in
   user;
-- lock, unlock, logout and user switch preserve one authenticated Remote
+- lock, unlock, logout and user switch preserve one authenticated PlaDesk
   session without reusing stale input handles;
 - the helper cannot capture or inject into a session other than the one named
   by the broker;

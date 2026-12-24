@@ -57,8 +57,8 @@ std::string readSecret(std::string_view prompt) {
 }
 
 std::string confirmedPassword() {
-    std::string first = readSecret("New Remote owner password: ");
-    std::string second = readSecret("Confirm Remote owner password: ");
+    std::string first = readSecret("New PlaDesk owner password: ");
+    std::string second = readSecret("Confirm PlaDesk owner password: ");
     if (first != second) {
         remote::server::CredentialHasher::clear(first);
         remote::server::CredentialHasher::clear(second);
@@ -93,11 +93,11 @@ std::string readTrimmedFile(const std::filesystem::path &path) {
 
 void usage() {
     std::cerr << "Usage:\n"
-                 "  remote-server serve\n"
-                 "  remote-server init-owner --username <name>\n"
-                 "  remote-server has-owner\n"
-                 "  remote-server reset-password\n"
-                 "  remote-server server-info\n";
+                 "  pladesk-server serve\n"
+                 "  pladesk-server init-owner --username <name>\n"
+                 "  pladesk-server has-owner\n"
+                 "  pladesk-server reset-password\n"
+                 "  pladesk-server server-info\n";
 }
 
 } // namespace
@@ -126,7 +126,7 @@ int main(int argc, char **argv) {
             }
             remote::server::CredentialHasher::clear(password);
             const auto identity = remote::server::ServerIdentity::loadOrCreate(identityPath);
-            std::cout << "Remote owner initialized.\nServer ID: " << identity.id() << '\n';
+            std::cout << "PlaDesk owner initialized.\nServer ID: " << identity.id() << '\n';
             return 0;
         }
 
@@ -140,7 +140,7 @@ int main(int argc, char **argv) {
                 throw;
             }
             remote::server::CredentialHasher::clear(password);
-            std::cout << "Remote owner password reset; login and active Agent sessions were "
+            std::cout << "PlaDesk owner password reset; login and active Agent sessions were "
                          "revoked.\n";
             return 0;
         }
@@ -182,7 +182,7 @@ int main(int argc, char **argv) {
         remote::server::HttpServer server(config, api);
         return server.run();
     } catch (const std::exception &exception) {
-        std::cerr << "remote-server: " << exception.what() << '\n';
+        std::cerr << "pladesk-server: " << exception.what() << '\n';
         return 1;
     }
 }

@@ -106,7 +106,7 @@ bool WindowsVirtualDisplayDeviceHost::start(const DWORD timeoutMs) noexcept {
     info.instanceId = InstanceId;
     info.hardwareIds = HardwareIds;
     info.compatibleIds = CompatibleIds;
-    info.description = L"Remote Virtual Display";
+    info.description = L"PlaDesk Virtual Display";
     info.capabilityFlags = CapabilityRemovable | CapabilitySilentInstall | CapabilityDriverRequired;
     const HRESULT begin = create(EnumeratorName, ParentInstance, &info, 0, nullptr,
                                  creationCallback, this, &m_device);

@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls
-import Remote
+import PlaDesk
 
 // The named Canvas is intentionally nested in the deferred button content so
 // color/name changes can request an immediate repaint.

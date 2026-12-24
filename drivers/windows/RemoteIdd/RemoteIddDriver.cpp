@@ -336,8 +336,8 @@ void DeviceContext::initialiseAdapter() noexcept {
     capabilities.EndPointDiagnostics.Size = sizeof(capabilities.EndPointDiagnostics);
     capabilities.EndPointDiagnostics.GammaSupport = IDDCX_FEATURE_IMPLEMENTATION_NONE;
     capabilities.EndPointDiagnostics.TransmissionType = IDDCX_TRANSMISSION_TYPE_WIRED_OTHER;
-    capabilities.EndPointDiagnostics.pEndPointFriendlyName = L"Remote Virtual Display";
-    capabilities.EndPointDiagnostics.pEndPointManufacturerName = L"Remote";
+    capabilities.EndPointDiagnostics.pEndPointFriendlyName = L"PlaDesk Virtual Display";
+    capabilities.EndPointDiagnostics.pEndPointManufacturerName = L"PlaDesk";
     capabilities.EndPointDiagnostics.pEndPointModelName = L"RMVD0001";
     IDDCX_ENDPOINT_VERSION version{};
     version.Size = sizeof(version);

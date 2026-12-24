@@ -3,7 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Remote
+import PlaDesk
 
 // Controls exposes contentItem/popup as deferred properties, but this component
 // deliberately assigns ids so delegates can address their owning list/popup.

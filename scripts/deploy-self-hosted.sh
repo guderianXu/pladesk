@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-    echo "Usage: $0 --host <IPv4-or-DNS> --user <ssh-user> [--port <ssh-port>] [--owner <Remote-user>] [--native] [--restore <backup.tar.gz>]" >&2
+    echo "Usage: $0 --host <IPv4-or-DNS> --user <ssh-user> [--port <ssh-port>] [--owner <PlaDesk-user>] [--native] [--restore <backup.tar.gz>]" >&2
 }
 
 server_host=""
@@ -99,7 +99,7 @@ write_client_configuration() {
         >"$configuration_path"
     chmod 0644 "$configuration_path"
     echo "Client trust bundle: $configuration_path"
-    echo "Import with: remote --install-server-config '$configuration_path'"
+    echo "Import with: pladesk --install-server-config '$configuration_path'"
 }
 
 install -d -m 0700 "$(dirname "$release_signing_key")"
@@ -191,7 +191,7 @@ rm -f -- "$remote_archive"
 sudo install -d -m 0700 "$data_root"
 if [[ -n "$restore_archive" ]]; then
     if sudo find "$data_root" -mindepth 1 -print -quit | grep -q .; then
-        echo "Refusing to restore over existing Remote server data in $data_root." >&2
+        echo "Refusing to restore over existing PlaDesk server data in $data_root." >&2
         exit 1
     fi
     sudo tar --no-same-owner --no-same-permissions -xzf "$restore_archive" -C /var/lib
@@ -258,11 +258,11 @@ owner_exists="$(ssh "${ssh_options[@]}" "$target" \
     "cd '$release_directory' && if sudo docker compose run --rm --no-deps remote-server has-owner >/dev/null 2>&1; then echo yes; else echo no; fi")"
 
 if [[ "$owner_exists" != "yes" ]]; then
-    echo "Initialize the Remote owner account once on the server. This is not the SSH password."
+    echo "Initialize the PlaDesk owner account once on the server. This is not the SSH password."
     ssh -tt "${ssh_options[@]}" "$target" \
         "cd '$release_directory' && sudo docker compose run --rm --no-deps remote-server init-owner --username '$owner_user'"
 else
-    echo "Existing Remote owner account and device data were preserved."
+    echo "Existing PlaDesk owner account and device data were preserved."
 fi
 
 ssh "${ssh_options[@]}" "$target" \

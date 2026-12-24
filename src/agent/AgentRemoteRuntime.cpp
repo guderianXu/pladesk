@@ -177,7 +177,7 @@ QString AgentRemoteRuntime::diagnosticSummary() const {
                                          .arg(m_actualStreamHeight)
                                    : QStringLiteral("unknown");
     return QStringLiteral(
-               "Remote diagnostic v1\n"
+               "PlaDesk diagnostic v1\n"
                "generatedUtc=%1\nappVersion=%2\nos=%3\narchitecture=%4\n"
                "ready=%5\nsending=%6\nreceiving=%7\nhasFrame=%8\n"
                "path=%9\nvideoRoute=%10\ncodec=%11\nhardwareCodec=%12\n"
@@ -401,12 +401,12 @@ void AgentRemoteRuntime::handleFrame(const std::uint64_t epoch, QImage image,
                 const QString source = captureBackend.endsWith(QStringLiteral("-virtual"))
                                            ? QStringLiteral("Wayland 虚拟显示器")
                                            : QStringLiteral("Wayland 物理桌面");
-                setDiagnostic(QStringLiteral("被控端 %1 正在发送纯黑画面；Remote 正在等待"
+                setDiagnostic(QStringLiteral("被控端 %1 正在发送纯黑画面；PlaDesk 正在等待"
                                              " PipeWire 采集恢复。")
                                   .arg(source));
             } else {
                 setDiagnostic(QStringLiteral(
-                    "被控端正在发送纯黑画面；Remote 正在重试对应 Windows 桌面的原生采集。"));
+                    "被控端正在发送纯黑画面；PlaDesk 正在重试对应 Windows 桌面的原生采集。"));
             }
         }
     } else {
@@ -448,7 +448,7 @@ void AgentRemoteRuntime::firstFrameTimedOut() {
                           .arg(source));
     } else {
         setDiagnostic(QStringLiteral(
-            "尚未收到被控端画面。请确认被控端 Remote 保持运行，并允许屏幕采集。"));
+            "尚未收到被控端画面。请确认被控端 PlaDesk 保持运行，并允许屏幕采集。"));
     }
 }
 
@@ -905,7 +905,7 @@ void AgentRemoteRuntime::applySessionState(const AgentSessionState &state) {
         m_desktopStateWarning = true;
         setDiagnostic(state.desktopState == QStringLiteral("locked")
                           ? QStringLiteral("当前连接未接入被控端主机服务的安全桌面；请安装或重启 "
-                                           "Remote Host 服务后重新连接。")
+                                           "PlaDesk Host 服务后重新连接。")
                       : state.desktopState == QStringLiteral("secure-desktop")
                           ? QStringLiteral("当前连接未接入被控端主机服务的安全桌面，已阻止输入；请"
                                            "安装或重启服务后重新连接。")

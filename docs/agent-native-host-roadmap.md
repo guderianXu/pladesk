@@ -14,7 +14,7 @@ Agent 模式需要提供三项当前实现不具备的系统能力：
 
 ## Windows 组件边界
 
-### Remote Host Service
+### PlaDesk Host Service
 
 - 以 Windows 服务运行，负责开机启动、WTS 会话变化、更新协调和 Session Host 生命周期。
 - 不直接在 Session 0 抓屏或调用普通 `SendInput`。
@@ -22,7 +22,7 @@ Agent 模式需要提供三项当前实现不具备的系统能力：
 - 服务与 Session Host 仅通过具有严格 ACL、版本和对端身份校验的本机命名管道通信。
 - 不接收来自网络的裸输入；网络会话仍必须先通过现有账户、设备身份和端到端握手。
 
-### Remote Session Host
+### PlaDesk Session Host
 
 - 在目标用户的交互会话中运行，拥有该会话的 D3D11 捕获、编码和普通桌面输入权限。
 - 输出明确状态：`interactive`、`locked`、`secure-desktop`、`disconnected`。
@@ -42,7 +42,7 @@ Agent 模式需要提供三项当前实现不具备的系统能力：
 应用侧现已定义 `RMVD` v1 固定宽度协议，并通过唯一设备接口 GUID 使用
 SetupAPI + 有界 IOCTL 查询/切换能力。所有宽高、刷新率、DPI、数量和协议版本均在
 使用前校验；没有实际签名设备响应时能力保持关闭。该契约不等于驱动本体，也不会让
-Remote 在驱动缺失时显示虚拟屏选项。驱动交付还必须补齐 IddCx swap-chain 处理、
+PlaDesk 在驱动缺失时显示虚拟屏选项。驱动交付还必须补齐 IddCx swap-chain 处理、
 虚拟输出与 DXGI 捕获目标的稳定绑定、WDK 构建和 Microsoft 接受的签名。
 
 ## 协议边界

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(Remote VERSION 0.8.15 LANGUAGES CXX)
+project(PlaDesk VERSION 0.8.15 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 
@@ -26,14 +26,14 @@ set(REMOTE_WINDOWS_RUNTIME_ABI "remote-win64-runtime-2026.09-host-v2" CACHE STRI
 set(REMOTE_RELEASE_CHANNEL "stable" CACHE STRING "Published release channel")
 math(EXPR REMOTE_VERSION_CODE
     "${PROJECT_VERSION_MAJOR} * 10000 + ${PROJECT_VERSION_MINOR} * 100 + ${PROJECT_VERSION_PATCH}")
-configure_file(packaging/remote-release.json.in
-    "${CMAKE_CURRENT_BINARY_DIR}/remote-release.json" @ONLY)
+configure_file(packaging/pladesk-release.json.in
+    "${CMAKE_CURRENT_BINARY_DIR}/pladesk-release.json" @ONLY)
 set(REMOTE_WINDOWS_GAMEPAD_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.deps/windows-gamepad" CACHE PATH
     "Pinned ViGEmClient source and signed ViGEmBus installer used by Windows builds")
 
 # The endpoint and public deployment CA are data files, not executable constants.
 # Keep build-tree runs useful while allowing an installed trust bundle to be
-# replaced without recompiling Remote.
+# replaced without recompiling PlaDesk.
 set(REMOTE_CONFIG_FILE "${CMAKE_CURRENT_SOURCE_DIR}/assets/config/remote-server.json")
 set(REMOTE_CA_FILE "${CMAKE_CURRENT_SOURCE_DIR}/assets/certs/personal-server-ca.pem")
 if(NOT EXISTS "${REMOTE_CONFIG_FILE}" AND NOT EXISTS "${REMOTE_CA_FILE}")
@@ -54,7 +54,7 @@ if(WIN32)
         message(FATAL_ERROR
             "Windows gamepad dependencies are missing. Run scripts/bootstrap-windows-gamepad.sh")
     endif()
-    # ViGEmClient is linked statically into Remote. Only the signed bus driver
+    # ViGEmClient is linked statically into PlaDesk. Only the signed bus driver
     # remains an installer prerequisite on the controlled Windows computer.
     add_subdirectory("${REMOTE_WINDOWS_GAMEPAD_ROOT}/ViGEmClient"
         "${CMAKE_CURRENT_BINARY_DIR}/vigem-client" EXCLUDE_FROM_ALL)
@@ -64,7 +64,7 @@ endif()
 
 if(REMOTE_FREERDP_ROOT)
     get_filename_component(REMOTE_FREERDP_ROOT "${REMOTE_FREERDP_ROOT}" ABSOLUTE)
-    message(STATUS "Remote: using standalone FreeRDP from ${REMOTE_FREERDP_ROOT}")
+    message(STATUS "PlaDesk: using standalone FreeRDP from ${REMOTE_FREERDP_ROOT}")
     if(ANDROID)
         list(APPEND CMAKE_FIND_ROOT_PATH "${REMOTE_FREERDP_ROOT}")
     endif()
@@ -134,13 +134,13 @@ if(TARGET LibDataChannel::LibDataChannel)
         unset(CMAKE_REQUIRED_LIBRARIES)
         if(NOT REMOTE_LIBDATACHANNEL_MEDIA_LINKS)
             set(REMOTE_HAS_LIBDATACHANNEL_MEDIA FALSE)
-            message(WARNING "Remote: libdatachannel exports RTC_ENABLE_MEDIA=1 but its media/SRTP symbols do not link; disabling RTP path")
+            message(WARNING "PlaDesk: libdatachannel exports RTC_ENABLE_MEDIA=1 but its media/SRTP symbols do not link; disabling RTP path")
         else()
-            message(STATUS "Remote: libdatachannel media=1/SRTP symbols verified")
+            message(STATUS "PlaDesk: libdatachannel media=1/SRTP symbols verified")
         endif()
     endif()
     if(NOT REMOTE_HAS_LIBDATACHANNEL_MEDIA)
-        message(STATUS "Remote: libdatachannel media disabled; Agent video keeps DataChannel fallback")
+        message(STATUS "PlaDesk: libdatachannel media disabled; Agent video keeps DataChannel fallback")
     endif()
 endif()
 if(Qt6_VERSION VERSION_GREATER_EQUAL 6.6)
@@ -437,20 +437,20 @@ set(REMOTE_APP_SOURCES
 if(UNIX AND NOT APPLE AND NOT ANDROID)
     # Linux deployment uses Qt's recursive QML import scanner. Give the target
     # a source directory that cannot contain build trees or old release files.
-    add_subdirectory(cmake/remote-app)
-    target_sources(remote PRIVATE ${REMOTE_APP_SOURCES})
-    # The Remote module itself is still generated at the top-level build
+    add_subdirectory(cmake/pladesk-app)
+    target_sources(pladesk PRIVATE ${REMOTE_APP_SOURCES})
+    # The PlaDesk module itself is still generated at the top-level build
     # directory, so qmllint needs that explicit import root after isolation.
     set(REMOTE_QML_IMPORT_PATH_OPTION IMPORT_PATH "${CMAKE_BINARY_DIR}")
 else()
     # Qt's Android finalizer and the cross-Windows metatype extractor both need
     # the executable and QML module to be created in the same directory.
-    qt_add_executable(remote ${REMOTE_APP_SOURCES})
+    qt_add_executable(pladesk ${REMOTE_APP_SOURCES})
 endif()
 
 if(UNIX AND NOT APPLE AND NOT ANDROID AND TARGET Qt6::DBus AND
    TARGET PkgConfig::REMOTE_PIPEWIRE)
-    target_sources(remote PRIVATE
+    target_sources(pladesk PRIVATE
         src/agent/AgentWaylandHeadlessPolicy.h
         src/agent/AgentWaylandPortal.cpp
         src/agent/AgentWaylandPortal.h
@@ -460,31 +460,31 @@ if(UNIX AND NOT APPLE AND NOT ANDROID AND TARGET Qt6::DBus AND
         src/agent/AgentLinuxInputCodes.h
         src/agent/AgentWaylandEisInput.cpp
         src/agent/AgentWaylandEisInput.h)
-    target_compile_definitions(remote PRIVATE REMOTE_HAS_WAYLAND_PORTAL=1)
-    target_link_libraries(remote PRIVATE Qt6::DBus PkgConfig::REMOTE_PIPEWIRE)
+    target_compile_definitions(pladesk PRIVATE REMOTE_HAS_WAYLAND_PORTAL=1)
+    target_link_libraries(pladesk PRIVATE Qt6::DBus PkgConfig::REMOTE_PIPEWIRE)
     if(TARGET PkgConfig::REMOTE_LIBEI)
-        target_compile_definitions(remote PRIVATE REMOTE_HAS_LIBEI=1)
-        target_link_libraries(remote PRIVATE PkgConfig::REMOTE_LIBEI)
-        message(STATUS "Remote: Wayland Portal input uses persistent libei/EIS")
+        target_compile_definitions(pladesk PRIVATE REMOTE_HAS_LIBEI=1)
+        target_link_libraries(pladesk PRIVATE PkgConfig::REMOTE_LIBEI)
+        message(STATUS "PlaDesk: Wayland Portal input uses persistent libei/EIS")
     else()
-        message(WARNING "Remote: libei unavailable; Wayland Portal input uses D-Bus fallback")
+        message(WARNING "PlaDesk: libei unavailable; Wayland Portal input uses D-Bus fallback")
     endif()
-    message(STATUS "Remote: Ubuntu Wayland Portal/PipeWire controlled endpoint enabled")
+    message(STATUS "PlaDesk: Ubuntu Wayland Portal/PipeWire controlled endpoint enabled")
 else()
-    message(STATUS "Remote: Wayland controlled endpoint unavailable")
+    message(STATUS "PlaDesk: Wayland controlled endpoint unavailable")
 endif()
 
 if(REMOTE_HAS_WAYLAND_SHORTCUT_INHIBIT)
-    target_compile_definitions(remote PRIVATE REMOTE_HAS_WAYLAND_PRESENTATION_RECOVERY=1)
-    target_sources(remote PRIVATE
+    target_compile_definitions(pladesk PRIVATE REMOTE_HAS_WAYLAND_PRESENTATION_RECOVERY=1)
+    target_sources(pladesk PRIVATE
         "${REMOTE_WAYLAND_SHORTCUT_PROTOCOL_HEADER}"
         "${REMOTE_WAYLAND_SHORTCUT_PROTOCOL_CODE}")
-    target_include_directories(remote PRIVATE "${REMOTE_WAYLAND_PROTOCOL_GENERATED_DIR}")
-    target_compile_definitions(remote PRIVATE REMOTE_HAS_WAYLAND_SHORTCUT_INHIBIT=1)
-    target_link_libraries(remote PRIVATE Qt6::GuiPrivate PkgConfig::REMOTE_WAYLAND_CLIENT)
-    message(STATUS "Remote: native Wayland shortcut capture enabled")
+    target_include_directories(pladesk PRIVATE "${REMOTE_WAYLAND_PROTOCOL_GENERATED_DIR}")
+    target_compile_definitions(pladesk PRIVATE REMOTE_HAS_WAYLAND_SHORTCUT_INHIBIT=1)
+    target_link_libraries(pladesk PRIVATE Qt6::GuiPrivate PkgConfig::REMOTE_WAYLAND_CLIENT)
+    message(STATUS "PlaDesk: native Wayland shortcut capture enabled")
 else()
-    message(STATUS "Remote: native Wayland shortcut capture unavailable")
+    message(STATUS "PlaDesk: native Wayland shortcut capture unavailable")
 endif()
 
 function(remote_enable_wayland_vulkan_affinity target)
@@ -495,9 +495,9 @@ function(remote_enable_wayland_vulkan_affinity target)
         target_link_libraries(${target} PRIVATE PkgConfig::REMOTE_WAYLAND_CLIENT)
     endif()
 endfunction()
-remote_enable_wayland_vulkan_affinity(remote)
+remote_enable_wayland_vulkan_affinity(pladesk)
 
-target_compile_definitions(remote PRIVATE
+target_compile_definitions(pladesk PRIVATE
     REMOTE_APP_VERSION="${PROJECT_VERSION}"
     REMOTE_WINDOWS_RUNTIME_ABI="${REMOTE_WINDOWS_RUNTIME_ABI}")
 
@@ -535,8 +535,8 @@ set(REMOTE_QML_FILES
     qml/components/CertificateTrustDialog.qml
     qml/components/RdpFullscreenDock.qml)
 
-qt_add_qml_module(remote
-    URI Remote
+qt_add_qml_module(pladesk
+    URI PlaDesk
     VERSION 1.0
     RESOURCE_PREFIX /
     NO_CACHEGEN
@@ -563,13 +563,13 @@ if(ANDROID)
         VERBATIM)
 endif()
 
-target_include_directories(remote PRIVATE src src/core src/agent src/render src/diagnostics src/ui)
+target_include_directories(pladesk PRIVATE src src/core src/agent src/render src/diagnostics src/ui)
 if(WIN32)
     set(REMOTE_WINDOWS_ICON_PATH "${CMAKE_CURRENT_SOURCE_DIR}/assets/icons/io.remote.rdp.ico")
-    configure_file(packaging/windows/remote.rc.in
-        "${CMAKE_CURRENT_BINARY_DIR}/remote-icon.rc" @ONLY)
-    target_sources(remote PRIVATE
-        "${CMAKE_CURRENT_BINARY_DIR}/remote-icon.rc"
+    configure_file(packaging/windows/pladesk.rc.in
+        "${CMAKE_CURRENT_BINARY_DIR}/pladesk-icon.rc" @ONLY)
+    target_sources(pladesk PRIVATE
+        "${CMAKE_CURRENT_BINARY_DIR}/pladesk-icon.rc"
         src/host/WindowsHostPresence.cpp
         src/ui/WindowsTrayController.cpp
         src/ui/WindowsTrayController.h
@@ -580,22 +580,22 @@ if(WIN32)
         src/platform/WindowsVirtualDisplayClient.cpp
         src/platform/WindowsVirtualDisplayClient.h
         src/platform/WindowsVirtualDisplayProtocol.h)
-    set_target_properties(remote PROPERTIES WIN32_EXECUTABLE TRUE)
-    target_link_libraries(remote PRIVATE advapi32 d3d11 dxgi wtsapi32)
+    set_target_properties(pladesk PROPERTIES WIN32_EXECUTABLE TRUE)
+    target_link_libraries(pladesk PRIVATE advapi32 d3d11 dxgi wtsapi32)
 
-    add_executable(remote-install WIN32 src/setup/WindowsSetupLauncher.cpp)
-    target_compile_definitions(remote-install PRIVATE
+    add_executable(pladesk-install WIN32 src/setup/WindowsSetupLauncher.cpp)
+    target_compile_definitions(pladesk-install PRIVATE
         UNICODE _UNICODE WIN32_LEAN_AND_MEAN REMOTE_SETUP_UNINSTALL=0)
-    target_link_libraries(remote-install PRIVATE advapi32 shell32)
+    target_link_libraries(pladesk-install PRIVATE advapi32 shell32)
 
-    add_executable(remote-uninstall WIN32 src/setup/WindowsSetupLauncher.cpp)
-    target_compile_definitions(remote-uninstall PRIVATE
+    add_executable(pladesk-uninstall WIN32 src/setup/WindowsSetupLauncher.cpp)
+    target_compile_definitions(pladesk-uninstall PRIVATE
         UNICODE _UNICODE WIN32_LEAN_AND_MEAN REMOTE_SETUP_UNINSTALL=1)
-    target_link_libraries(remote-uninstall PRIVATE advapi32 shell32)
+    target_link_libraries(pladesk-uninstall PRIVATE advapi32 shell32)
 
     # Headless Windows service and its per-session desktop host. Packaging and
     # runtime media bridging remain explicit release gates below.
-    add_executable(remote-host-service WIN32
+    add_executable(pladesk-host-service WIN32
         src/host/WindowsHostServiceMain.cpp
         src/host/WindowsHostIpc.cpp
         src/host/WindowsHostIpc.h
@@ -608,12 +608,12 @@ if(WIN32)
         src/host/WindowsVirtualDisplayDeviceHost.cpp
         src/host/WindowsVirtualDisplayDeviceHost.h
     )
-    target_include_directories(remote-host-service PRIVATE src)
-    target_compile_definitions(remote-host-service PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN)
-    target_link_libraries(remote-host-service PRIVATE
+    target_include_directories(pladesk-host-service PRIVATE src)
+    target_compile_definitions(pladesk-host-service PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN)
+    target_link_libraries(pladesk-host-service PRIVATE
         advapi32 bcrypt userenv wtsapi32 shell32)
 
-    add_executable(remote-session-host WIN32
+    add_executable(pladesk-session-host WIN32
         src/host/WindowsSessionHostMain.cpp
         src/host/WindowsSecureDesktopServer.cpp
         src/host/WindowsSecureDesktopServer.h
@@ -626,12 +626,12 @@ if(WIN32)
         src/host/WindowsHostStateMachine.h
         src/agent/AgentWindowsKeyMap.h
     )
-    target_include_directories(remote-session-host PRIVATE src)
-    target_compile_definitions(remote-session-host PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN)
-    target_link_libraries(remote-session-host PRIVATE
+    target_include_directories(pladesk-session-host PRIVATE src)
+    target_compile_definitions(pladesk-session-host PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN)
+    target_link_libraries(pladesk-session-host PRIVATE
         advapi32 gdi32 userenv wtsapi32 shell32)
 
-    add_executable(remote-agent-host WIN32
+    add_executable(pladesk-agent-host WIN32
         src/host/WindowsAgentHostMain.cpp
         src/config/ServerConfiguration.cpp
         src/config/ServerConfiguration.h
@@ -672,55 +672,55 @@ if(WIN32)
         src/core/ClipboardMimeCodec.h
         src/core/ClipboardPayload.h
     )
-    target_include_directories(remote-agent-host PRIVATE src src/agent protocol/cpp)
-    target_compile_definitions(remote-agent-host PRIVATE
+    target_include_directories(pladesk-agent-host PRIVATE src src/agent protocol/cpp)
+    target_compile_definitions(pladesk-agent-host PRIVATE
         UNICODE _UNICODE WIN32_LEAN_AND_MEAN REMOTE_HAS_SECURE_DESKTOP_BRIDGE=1
         REMOTE_APP_VERSION="${PROJECT_VERSION}")
-    target_link_libraries(remote-agent-host PRIVATE
+    target_link_libraries(pladesk-agent-host PRIVATE
         Qt6::Core Qt6::Gui Qt6::Network Qt6Keychain::Qt6Keychain
         remote_agent_crypto winpr d3d11 dxgi wtsapi32 advapi32 shell32 userenv
         ole32 uuid winmm)
-    target_compile_definitions(remote-agent-host PRIVATE REMOTE_HAS_VIGEM_GAMEPAD=1)
-    target_link_libraries(remote-agent-host PRIVATE ViGEmClient::ViGEmClient setupapi)
+    target_compile_definitions(pladesk-agent-host PRIVATE REMOTE_HAS_VIGEM_GAMEPAD=1)
+    target_link_libraries(pladesk-agent-host PRIVATE ViGEmClient::ViGEmClient setupapi)
     if(TARGET LibDataChannel::LibDataChannel)
-        target_compile_definitions(remote-agent-host PRIVATE REMOTE_HAS_LIBDATACHANNEL=1)
+        target_compile_definitions(pladesk-agent-host PRIVATE REMOTE_HAS_LIBDATACHANNEL=1)
         if(REMOTE_HAS_LIBDATACHANNEL_MEDIA)
-            target_compile_definitions(remote-agent-host PRIVATE REMOTE_HAS_LIBDATACHANNEL_MEDIA=1)
+            target_compile_definitions(pladesk-agent-host PRIVATE REMOTE_HAS_LIBDATACHANNEL_MEDIA=1)
         endif()
-        target_link_libraries(remote-agent-host PRIVATE LibDataChannel::LibDataChannel)
+        target_link_libraries(pladesk-agent-host PRIVATE LibDataChannel::LibDataChannel)
     endif()
     if(REMOTE_FFMPEG_HWCODEC_TARGETS)
-        target_compile_definitions(remote-agent-host PRIVATE REMOTE_HAS_FFMPEG_HWCODEC=1)
-        target_link_libraries(remote-agent-host PRIVATE ${REMOTE_FFMPEG_HWCODEC_TARGETS})
+        target_compile_definitions(pladesk-agent-host PRIVATE REMOTE_HAS_FFMPEG_HWCODEC=1)
+        target_link_libraries(pladesk-agent-host PRIVATE ${REMOTE_FFMPEG_HWCODEC_TARGETS})
     endif()
     if(REMOTE_FFMPEG_AUDIO_TARGETS)
-        target_compile_definitions(remote-agent-host PRIVATE REMOTE_HAS_FFMPEG_AUDIO=1)
-        target_link_libraries(remote-agent-host PRIVATE ${REMOTE_FFMPEG_AUDIO_TARGETS})
+        target_compile_definitions(pladesk-agent-host PRIVATE REMOTE_HAS_FFMPEG_AUDIO=1)
+        target_link_libraries(pladesk-agent-host PRIVATE ${REMOTE_FFMPEG_AUDIO_TARGETS})
     endif()
     if(MINGW)
         # The LocalSystem service and Winlogon helper must remain launchable
         # before any user-scoped Qt runtime directory is available.
-        target_link_options(remote-host-service PRIVATE -static -static-libgcc -static-libstdc++)
-        target_link_options(remote-session-host PRIVATE -static -static-libgcc -static-libstdc++)
-        target_link_options(remote-install PRIVATE -static -static-libgcc -static-libstdc++)
-        target_link_options(remote-uninstall PRIVATE -static -static-libgcc -static-libstdc++)
+        target_link_options(pladesk-host-service PRIVATE -static -static-libgcc -static-libstdc++)
+        target_link_options(pladesk-session-host PRIVATE -static -static-libgcc -static-libstdc++)
+        target_link_options(pladesk-install PRIVATE -static -static-libgcc -static-libstdc++)
+        target_link_options(pladesk-uninstall PRIVATE -static -static-libgcc -static-libstdc++)
     elseif(MSVC)
-        set_property(TARGET remote-install remote-uninstall PROPERTY MSVC_RUNTIME_LIBRARY
+        set_property(TARGET pladesk-install pladesk-uninstall PROPERTY MSVC_RUNTIME_LIBRARY
             "MultiThreaded$<$<CONFIG:Debug>:Debug>")
     endif()
 
-    add_executable(remote-updater WIN32 src/update/WindowsUpdateHelper.cpp)
-    target_compile_definitions(remote-updater PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN)
-    target_link_libraries(remote-updater PRIVATE advapi32 bcrypt shell32 userenv)
+    add_executable(pladesk-updater WIN32 src/update/WindowsUpdateHelper.cpp)
+    target_compile_definitions(pladesk-updater PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN)
+    target_link_libraries(pladesk-updater PRIVATE advapi32 bcrypt shell32 userenv)
     if(MINGW)
-        target_link_options(remote-updater PRIVATE -static -static-libgcc -static-libstdc++)
+        target_link_options(pladesk-updater PRIVATE -static -static-libgcc -static-libstdc++)
     elseif(MSVC)
-        set_property(TARGET remote-updater PROPERTY MSVC_RUNTIME_LIBRARY
+        set_property(TARGET pladesk-updater PROPERTY MSVC_RUNTIME_LIBRARY
             "MultiThreaded$<$<CONFIG:Debug>:Debug>")
     endif()
 endif()
 
-target_link_libraries(remote PRIVATE
+target_link_libraries(pladesk PRIVATE
     Qt6::Core
     Qt6::Gui
     Qt6::Network
@@ -736,54 +736,54 @@ target_link_libraries(remote PRIVATE
 )
 
 if(TARGET LibDataChannel::LibDataChannel)
-    message(STATUS "Remote: native Agent transport enabled with libdatachannel")
-    target_compile_definitions(remote PRIVATE REMOTE_HAS_LIBDATACHANNEL=1)
+    message(STATUS "PlaDesk: native Agent transport enabled with libdatachannel")
+    target_compile_definitions(pladesk PRIVATE REMOTE_HAS_LIBDATACHANNEL=1)
     if(REMOTE_HAS_LIBDATACHANNEL_MEDIA)
-        target_compile_definitions(remote PRIVATE REMOTE_HAS_LIBDATACHANNEL_MEDIA=1)
+        target_compile_definitions(pladesk PRIVATE REMOTE_HAS_LIBDATACHANNEL_MEDIA=1)
     endif()
-    target_link_libraries(remote PRIVATE LibDataChannel::LibDataChannel)
+    target_link_libraries(pladesk PRIVATE LibDataChannel::LibDataChannel)
 else()
-    message(STATUS "Remote: libdatachannel not found; native Agent transport is unavailable")
+    message(STATUS "PlaDesk: libdatachannel not found; native Agent transport is unavailable")
 endif()
 
 if(TARGET X11::xcb)
-    target_compile_definitions(remote PRIVATE REMOTE_HAS_X11_KEYBOARD_CAPTURE=1)
-    target_link_libraries(remote PRIVATE X11::xcb)
+    target_compile_definitions(pladesk PRIVATE REMOTE_HAS_X11_KEYBOARD_CAPTURE=1)
+    target_link_libraries(pladesk PRIVATE X11::xcb)
 endif()
 
 if(REMOTE_HAS_XTEST_INPUT)
-    message(STATUS "Remote: X11 XTest host input enabled")
-    target_compile_definitions(remote PRIVATE REMOTE_HAS_XTEST_INPUT=1)
-    target_include_directories(remote PRIVATE "${REMOTE_XTEST_INCLUDE_DIR}")
-    target_link_libraries(remote PRIVATE X11::X11 "${REMOTE_XTEST_LIBRARY}")
+    message(STATUS "PlaDesk: X11 XTest host input enabled")
+    target_compile_definitions(pladesk PRIVATE REMOTE_HAS_XTEST_INPUT=1)
+    target_include_directories(pladesk PRIVATE "${REMOTE_XTEST_INCLUDE_DIR}")
+    target_link_libraries(pladesk PRIVATE X11::X11 "${REMOTE_XTEST_LIBRARY}")
 else()
-    message(STATUS "Remote: X11 XTest host input unavailable; Linux host injection disabled")
+    message(STATUS "PlaDesk: X11 XTest host input unavailable; Linux host injection disabled")
 endif()
 
 if(REMOTE_FFMPEG_HWCODEC_TARGETS)
-    message(STATUS "Remote: FFmpeg Agent hardware codec support enabled")
-    target_compile_definitions(remote PRIVATE REMOTE_HAS_FFMPEG_HWCODEC=1)
-    target_link_libraries(remote PRIVATE ${REMOTE_FFMPEG_HWCODEC_TARGETS})
+    message(STATUS "PlaDesk: FFmpeg Agent hardware codec support enabled")
+    target_compile_definitions(pladesk PRIVATE REMOTE_HAS_FFMPEG_HWCODEC=1)
+    target_link_libraries(pladesk PRIVATE ${REMOTE_FFMPEG_HWCODEC_TARGETS})
 else()
-    message(STATUS "Remote: FFmpeg Agent hardware codec support unavailable; using JPEG fallback")
+    message(STATUS "PlaDesk: FFmpeg Agent hardware codec support unavailable; using JPEG fallback")
 endif()
 
 if(REMOTE_FFMPEG_AUDIO_TARGETS)
-    message(STATUS "Remote: FFmpeg Opus audio codec support enabled")
-    target_compile_definitions(remote PRIVATE REMOTE_HAS_FFMPEG_AUDIO=1)
-    target_link_libraries(remote PRIVATE ${REMOTE_FFMPEG_AUDIO_TARGETS})
+    message(STATUS "PlaDesk: FFmpeg Opus audio codec support enabled")
+    target_compile_definitions(pladesk PRIVATE REMOTE_HAS_FFMPEG_AUDIO=1)
+    target_link_libraries(pladesk PRIVATE ${REMOTE_FFMPEG_AUDIO_TARGETS})
 else()
-    message(STATUS "Remote: FFmpeg Opus audio codec support unavailable")
+    message(STATUS "PlaDesk: FFmpeg Opus audio codec support unavailable")
 endif()
 
 if(WIN32)
-    target_link_libraries(remote PRIVATE Qt6::Widgets d3d11 dxgi shell32 ole32 uuid winmm)
-    target_compile_definitions(remote PRIVATE REMOTE_HAS_VIGEM_GAMEPAD=1)
-    target_link_libraries(remote PRIVATE ViGEmClient::ViGEmClient setupapi)
+    target_link_libraries(pladesk PRIVATE Qt6::Widgets d3d11 dxgi shell32 ole32 uuid winmm)
+    target_compile_definitions(pladesk PRIVATE REMOTE_HAS_VIGEM_GAMEPAD=1)
+    target_link_libraries(pladesk PRIVATE ViGEmClient::ViGEmClient setupapi)
 endif()
 
 if(ANDROID)
-    target_link_libraries(remote PRIVATE aaudio)
+    target_link_libraries(pladesk PRIVATE aaudio)
     set(REMOTE_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_BINARY_DIR}/android-package")
     file(REMOVE_RECURSE "${REMOTE_ANDROID_PACKAGE_SOURCE_DIR}")
     file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/android/"
@@ -793,14 +793,14 @@ if(ANDROID)
         "${REMOTE_ANDROID_PACKAGE_SOURCE_DIR}/assets/remote-server.json" COPYONLY)
     configure_file("${REMOTE_CA_FILE}"
         "${REMOTE_ANDROID_PACKAGE_SOURCE_DIR}/assets/personal-server-ca.pem" COPYONLY)
-    configure_file("${CMAKE_CURRENT_BINARY_DIR}/remote-release.json"
-        "${REMOTE_ANDROID_PACKAGE_SOURCE_DIR}/assets/remote-release.json" COPYONLY)
-    set_property(TARGET remote PROPERTY
+    configure_file("${CMAKE_CURRENT_BINARY_DIR}/pladesk-release.json"
+        "${REMOTE_ANDROID_PACKAGE_SOURCE_DIR}/assets/pladesk-release.json" COPYONLY)
+    set_property(TARGET pladesk PROPERTY
         QT_ANDROID_PACKAGE_SOURCE_DIR "${REMOTE_ANDROID_PACKAGE_SOURCE_DIR}")
-    set_property(TARGET remote PROPERTY QT_ANDROID_PACKAGE_NAME "io.remote.rdp")
-    set_property(TARGET remote PROPERTY QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}")
-    set_property(TARGET remote PROPERTY QT_ANDROID_VERSION_CODE ${REMOTE_VERSION_CODE})
-    set_property(TARGET remote PROPERTY QT_ANDROID_MIN_SDK_VERSION 28)
+    set_property(TARGET pladesk PROPERTY QT_ANDROID_PACKAGE_NAME "io.remote.rdp")
+    set_property(TARGET pladesk PROPERTY QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}")
+    set_property(TARGET pladesk PROPERTY QT_ANDROID_VERSION_CODE ${REMOTE_VERSION_CODE})
+    set_property(TARGET pladesk PROPERTY QT_ANDROID_MIN_SDK_VERSION 28)
 
     # FreeRDP's official Android superbuild installs its own shared runtime
     # dependencies beside the CMake packages. Add every ABI-matched shared
@@ -810,52 +810,52 @@ if(ANDROID)
         file(GLOB REMOTE_ANDROID_EXTRA_LIBS CONFIGURE_DEPENDS
             "${REMOTE_FREERDP_ROOT}/lib/lib*.so")
         if(REMOTE_ANDROID_EXTRA_LIBS)
-            set_property(TARGET remote APPEND PROPERTY
+            set_property(TARGET pladesk APPEND PROPERTY
                 QT_ANDROID_EXTRA_LIBS "${REMOTE_ANDROID_EXTRA_LIBS}")
         endif()
     endif()
 endif()
 
 if(TARGET ALSA::ALSA)
-    target_compile_definitions(remote PRIVATE REMOTE_HAS_ALSA_AUDIO=1)
-    target_link_libraries(remote PRIVATE ALSA::ALSA)
+    target_compile_definitions(pladesk PRIVATE REMOTE_HAS_ALSA_AUDIO=1)
+    target_link_libraries(pladesk PRIVATE ALSA::ALSA)
 endif()
 
 if(TARGET PkgConfig::REMOTE_PIPEWIRE)
-    target_compile_definitions(remote PRIVATE REMOTE_HAS_PIPEWIRE_AUDIO=1)
-    target_link_libraries(remote PRIVATE PkgConfig::REMOTE_PIPEWIRE)
+    target_compile_definitions(pladesk PRIVATE REMOTE_HAS_PIPEWIRE_AUDIO=1)
+    target_link_libraries(pladesk PRIVATE PkgConfig::REMOTE_PIPEWIRE)
 endif()
 
 if(MSVC)
-    target_compile_options(remote PRIVATE /W4 /permissive-)
+    target_compile_options(pladesk PRIVATE /W4 /permissive-)
 else()
-    target_compile_options(remote PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(pladesk PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
 # The executable is created in an isolated source directory so Qt's deployment
 # scanner cannot recursively treat build trees and old packages as application
 # QML. Finalize only after every platform-specific property has been attached.
 if(UNIX AND NOT APPLE AND NOT ANDROID)
-    qt_finalize_executable(remote)
+    qt_finalize_executable(pladesk)
 endif()
 
-install(TARGETS remote
+install(TARGETS pladesk
     BUNDLE DESTINATION .
     LIBRARY DESTINATION lib
     RUNTIME DESTINATION bin
 )
 if(WIN32)
     install(FILES "${REMOTE_CONFIG_FILE}" "${REMOTE_CA_FILE}"
-                  "${CMAKE_CURRENT_BINARY_DIR}/remote-release.json"
+                  "${CMAKE_CURRENT_BINARY_DIR}/pladesk-release.json"
         DESTINATION bin)
 else()
     install(FILES "${REMOTE_CONFIG_FILE}" "${REMOTE_CA_FILE}"
-                  "${CMAKE_CURRENT_BINARY_DIR}/remote-release.json"
+                  "${CMAKE_CURRENT_BINARY_DIR}/pladesk-release.json"
         DESTINATION "${CMAKE_INSTALL_DATAROOTDIR}/remote")
 endif()
 if(WIN32)
-    install(TARGETS remote-updater remote-host-service remote-agent-host remote-session-host
-                    remote-install remote-uninstall
+    install(TARGETS pladesk-updater pladesk-host-service pladesk-agent-host pladesk-session-host
+                    pladesk-install pladesk-uninstall
         RUNTIME DESTINATION bin)
 endif()
 
@@ -870,11 +870,14 @@ if(UNIX AND NOT APPLE AND NOT ANDROID)
     # executable; QML modules are declared explicitly because they are loaded
     # dynamically and are therefore invisible to dpkg-shlibdeps.
     set(CPACK_GENERATOR "DEB")
-    set(CPACK_PACKAGE_NAME "remote-rdp")
-    set(CPACK_PACKAGE_VENDOR "Remote")
-    set(CPACK_PACKAGE_CONTACT "Remote self-hosted administrator")
+    set(CPACK_PACKAGE_NAME "pladesk-rdp")
+    # The desktop ID and icon are shared with the previous Debian package.
+    set(CPACK_DEBIAN_PACKAGE_REPLACES "remote-rdp")
+    set(CPACK_DEBIAN_PACKAGE_CONFLICTS "remote-rdp")
+    set(CPACK_PACKAGE_VENDOR "PlaDesk")
+    set(CPACK_PACKAGE_CONTACT "PlaDesk self-hosted administrator")
     set(CPACK_PACKAGE_DESCRIPTION_SUMMARY
-        "Remote desktop client and authenticated Agent host")
+        "PlaDesk desktop client and authenticated Agent host")
     set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
     set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
     set(CPACK_DEBIAN_PACKAGE_SECTION "net")

@@ -21,7 +21,7 @@ class UpdateManifestTest final : public QObject {
 
 namespace {
 QByteArray installerPayload() {
-    return R"({"schemaVersion":3,"platform":"windows","architecture":"x86_64","version":"0.8.1","runtimeAbi":"remote-win64-runtime-2026.09-host-v2","artifactKind":"installer-exe","artifactPath":"/updates/windows-x64/Remote-Setup-0.8.1.exe","size":175000000,"sha256":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","notes":"签名更新"})";
+    return R"({"schemaVersion":3,"platform":"windows","architecture":"x86_64","version":"0.8.1","runtimeAbi":"remote-win64-runtime-2026.09-host-v2","artifactKind":"installer-exe","artifactPath":"/updates/windows-x64/PlaDesk-Setup-0.8.1.exe","size":175000000,"sha256":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","notes":"签名更新"})";
 }
 
 QByteArray signedManifest(const QByteArray &payload,
@@ -82,7 +82,7 @@ void UpdateManifestTest::acceptsInstallerManifest() {
     const QByteArray json = R"({"schemaVersion":3,"platform":"windows","architecture":"x86_64",
           "version":"0.7.2","runtimeAbi":"remote-win64-runtime-2026.09-host-v2",
           "artifactKind":"installer-exe",
-          "artifactPath":"/updates/windows-x64/Remote-Setup-0.7.2.exe",
+          "artifactPath":"/updates/windows-x64/PlaDesk-Setup-0.7.2.exe",
           "size":175000000,
           "sha256":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
           "notes":"完整安装包更新"})";
@@ -126,7 +126,7 @@ void UpdateManifestTest::rejectsUntrustedArtifactPath() {
     const QByteArray json = R"({
           "schemaVersion":1,"platform":"windows","architecture":"x86_64",
           "version":"0.2.1","runtimeAbi":"runtime-1",
-          "artifactPath":"https://example.com/remote.exe","size":1750000,
+          "artifactPath":"https://example.com/pladesk.exe","size":1750000,
           "sha256":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
         })";
     remote::update::UpdateManifest manifest;
@@ -137,7 +137,7 @@ void UpdateManifestTest::rejectsUntrustedArtifactPath() {
 void UpdateManifestTest::rejectsInstallerWithWrongName() {
     const QByteArray json = R"({"schemaVersion":3,"platform":"windows","architecture":"x86_64",
           "version":"0.7.2","runtimeAbi":"runtime-1","artifactKind":"installer-exe",
-          "artifactPath":"/updates/windows-x64/Remote-Setup-latest.exe","size":1750000,
+          "artifactPath":"/updates/windows-x64/PlaDesk-Setup-latest.exe","size":1750000,
           "sha256":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"})";
     remote::update::UpdateManifest manifest;
     QString error;

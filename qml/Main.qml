@@ -3,7 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Window
 import QtQuick.Dialogs
-import Remote
+import PlaDesk
 import "components"
 
 // sessionController is supplied as a C++ context property at startup.
@@ -19,8 +19,8 @@ ApplicationWindow {
     minimumHeight: 560
     visible: true
     title: sessionController.sessionVisible
-           ? "Remote — " + sessionController.activeHost
-           : agentSessionVisible ? "Remote — " + agentPeerName : "Remote"
+           ? "PlaDesk — " + sessionController.activeHost
+           : agentSessionVisible ? "PlaDesk — " + agentPeerName : "PlaDesk"
     color: Theme.background
     readonly property bool clientWindowChrome: typeof remoteClientWindowChrome !== "undefined"
                                                && !!remoteClientWindowChrome
@@ -162,7 +162,7 @@ ApplicationWindow {
 
     // Minimize after the button's pointer release has completed. XWayland can
     // report a transient Windowed state while leaving FullScreen; the normal
-    // restore handler must not immediately reopen Remote during that step.
+    // restore handler must not immediately reopen PlaDesk during that step.
     Timer {
         id: localDesktopMinimizeDeferred
         interval: 0
@@ -476,7 +476,7 @@ ApplicationWindow {
         desktopRestoreObserved = false
         // Restore the ordinary type before minimizing. Full-screen ownership
         // remains set and reapplies the managed DOCK presentation when the
-        // user reopens Remote.
+        // user reopens PlaDesk.
         if (borderlessFullScreenEnabled && borderlessFullScreen) {
             borderlessFullScreen = false
             if (window.presentationController)
@@ -804,7 +804,7 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: 5
                         Text {
-                            text: "Remote"
+                            text: "PlaDesk"
                             color: Theme.text
                             font.pixelSize: window.compactConnectionLayout ? 24 : 28
                             font.weight: Font.DemiBold
@@ -1682,10 +1682,10 @@ ApplicationWindow {
                         Text {
                             Layout.fillWidth: true
                             text: window.agentRuntime.actualDesktopState === "locked"
-                                  ? "当前连接由前台兼容模式接管，未接入主机服务安全桌面；请在被控端安装或重启 Remote Host 服务后重新连接。"
+                                  ? "当前连接由前台兼容模式接管，未接入主机服务安全桌面；请在被控端安装或重启 PlaDesk Host 服务后重新连接。"
                                   : window.agentRuntime.actualDesktopState === "secure-desktop"
-                                    ? "当前连接未接入主机服务安全桌面，已阻止向不可见界面发送输入；请在被控端安装或重启 Remote Host 服务后重新连接。"
-                                    : "Remote 正在等待被控端的交互会话恢复。"
+                                    ? "当前连接未接入主机服务安全桌面，已阻止向不可见界面发送输入；请在被控端安装或重启 PlaDesk Host 服务后重新连接。"
+                                    : "PlaDesk 正在等待被控端的交互会话恢复。"
                             color: Theme.textMuted
                             font.pixelSize: 12
                             wrapMode: Text.Wrap

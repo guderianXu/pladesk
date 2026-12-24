@@ -14,10 +14,10 @@ namespace {
 
 #if REMOTE_SETUP_UNINSTALL
 constexpr wchar_t ScriptName[] = L"uninstall-host-service.ps1";
-constexpr wchar_t WindowTitle[] = L"卸载 Remote";
+constexpr wchar_t WindowTitle[] = L"卸载 PlaDesk";
 #else
 constexpr wchar_t ScriptName[] = L"install-host-service.ps1";
-constexpr wchar_t WindowTitle[] = L"安装 Remote";
+constexpr wchar_t WindowTitle[] = L"安装 PlaDesk";
 #endif
 
 std::wstring modulePath() {
@@ -105,7 +105,7 @@ std::wstring defaultInstalledGui() {
     if (FAILED(SHGetFolderPathW(nullptr, CSIDL_PROGRAM_FILES, nullptr, SHGFP_TYPE_CURRENT,
                                 programFiles.data())))
         return {};
-    return std::wstring(programFiles.data()) + L"\\Remote Host\\remote.exe";
+    return std::wstring(programFiles.data()) + L"\\PlaDesk Host\\pladesk.exe";
 }
 #endif
 
@@ -115,12 +115,12 @@ DWORD relocateUninstaller(const std::wstring &path) {
     const DWORD length = GetTempPathW(static_cast<DWORD>(tempRoot.size()), tempRoot.data());
     if (length == 0 || length >= tempRoot.size())
         return GetLastError();
-    const std::wstring tempDirectory = std::wstring(tempRoot.data(), length) + L"RemoteUninstall-" +
+    const std::wstring tempDirectory = std::wstring(tempRoot.data(), length) + L"PlaDeskUninstall-" +
                                        std::to_wstring(GetCurrentProcessId()) + L"-" +
                                        std::to_wstring(GetTickCount64());
     if (!CreateDirectoryW(tempDirectory.c_str(), nullptr))
         return GetLastError();
-    const std::wstring relocatedExe = tempDirectory + L"\\remote-uninstall.exe";
+    const std::wstring relocatedExe = tempDirectory + L"\\pladesk-uninstall.exe";
     const std::wstring sourceScript = directoryOf(path) + L"\\" + ScriptName;
     const std::wstring relocatedScript = tempDirectory + L"\\" + ScriptName;
     if (!CopyFileW(path.c_str(), relocatedExe.c_str(), TRUE) ||
@@ -210,10 +210,10 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
     const DWORD result = runSetupScript(path);
     if (result == ERROR_SUCCESS && !silent) {
 #if REMOTE_SETUP_UNINSTALL
-        MessageBoxW(nullptr, L"Remote 主机服务和程序已卸载。", WindowTitle,
+        MessageBoxW(nullptr, L"PlaDesk 主机服务和程序已卸载。", WindowTitle,
                     MB_OK | MB_ICONINFORMATION);
 #else
-        MessageBoxW(nullptr, L"Remote 已安装，主机服务正在运行。可从开始菜单打开 Remote。",
+        MessageBoxW(nullptr, L"PlaDesk 已安装，主机服务正在运行。可从开始菜单打开 PlaDesk。",
                     WindowTitle, MB_OK | MB_ICONINFORMATION);
 #endif
     } else if (result != ERROR_SUCCESS && !silent) {

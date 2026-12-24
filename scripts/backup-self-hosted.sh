@@ -40,7 +40,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "Stopping the Remote services briefly to create a consistent sensitive-data backup..." >&2
+echo "Stopping the PlaDesk services briefly to create a consistent sensitive-data backup..." >&2
 ssh "${ssh_options[@]}" -o ControlMaster=yes -Nf "$target"
 master_started=1
 ssh "${ssh_options[@]}" "$target" bash -s -- "$remote_backup" <<'REMOTE_BACKUP'

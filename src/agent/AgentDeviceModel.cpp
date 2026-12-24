@@ -247,7 +247,7 @@ QString AgentDeviceModel::diagnosticFor(const AgentDevice &device, const bool lo
     if (local) return QStringLiteral("当前电脑已添加到账户");
     if (!device.screenCapture) return QStringLiteral("这台电脑暂不支持屏幕捕获");
     if (device.busy) return QStringLiteral("这台电脑正在被使用");
-    if (!device.online) return QStringLiteral("这台电脑当前离线，请确认 Remote 正在运行");
+    if (!device.online) return QStringLiteral("这台电脑当前离线，请确认 PlaDesk 正在运行");
     return {};
 }
 

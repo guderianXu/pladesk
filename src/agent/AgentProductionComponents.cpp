@@ -508,7 +508,7 @@ class ProductionComponents final : public AgentRemoteRuntimeComponents {
         if (m_displayModeState) {
             m_displayModeState(false, AgentSessionMode::VirtualDisplay,
                                QStringLiteral("Windows 已启用虚拟显示设备，但系统未在 5 秒内"
-                                              "枚举 Remote 虚拟屏。"));
+                                              "枚举 PlaDesk 虚拟屏。"));
         }
     }
 #endif

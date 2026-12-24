@@ -21,7 +21,7 @@ PROPERTY = re.compile(
 CJK = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff]")
 ASCII_WORD = re.compile(r"[A-Za-z]{2,}")
 ALLOWED_TECHNICAL = {
-    "Remote",
+    "PlaDesk",
     "RDP",
     "Agent",
     "Ctrl+Alt+Del",

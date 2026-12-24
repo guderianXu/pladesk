@@ -21,7 +21,7 @@ WindowsTrayController::WindowsTrayController(QWindow *window, update::UpdateCont
     QCoreApplication::setQuitLockEnabled(false);
     m_window->installEventFilter(this);
     m_menu = new QMenu;
-    QAction *open = m_menu->addAction(QStringLiteral("打开 Remote"));
+    QAction *open = m_menu->addAction(QStringLiteral("打开 PlaDesk"));
     m_menu->setDefaultAction(open);
     connect(open, &QAction::triggered, this, &WindowsTrayController::showWindow);
 
@@ -38,7 +38,7 @@ WindowsTrayController::WindowsTrayController(QWindow *window, update::UpdateCont
             m_updater->checkForUpdates();
     });
     m_menu->addSeparator();
-    QAction *quit = m_menu->addAction(QStringLiteral("退出 Remote 界面"));
+    QAction *quit = m_menu->addAction(QStringLiteral("退出 PlaDesk 界面"));
     connect(quit, &QAction::triggered, this, [this] {
         m_quitting = true;
         if (m_tray)
@@ -47,7 +47,7 @@ WindowsTrayController::WindowsTrayController(QWindow *window, update::UpdateCont
     });
 
     m_tray = new QSystemTrayIcon(applicationIcon(), this);
-    m_tray->setToolTip(QStringLiteral("Remote · 后台运行"));
+    m_tray->setToolTip(QStringLiteral("PlaDesk · 后台运行"));
     m_tray->setContextMenu(m_menu);
     connect(m_tray, &QSystemTrayIcon::activated, this,
             [this](QSystemTrayIcon::ActivationReason reason) {
@@ -78,7 +78,7 @@ bool WindowsTrayController::eventFilter(QObject *watched, QEvent *event) {
     if (watched == m_window && event->type() == QEvent::Close && !m_quitting && m_tray) {
         m_window->hide();
         if (!m_hideNoticeShown) {
-            m_tray->showMessage(QStringLiteral("Remote 正在后台运行"),
+            m_tray->showMessage(QStringLiteral("PlaDesk 正在后台运行"),
                                 QStringLiteral("无人值守服务不会停止；双击托盘图标可重新打开。"),
                                 QSystemTrayIcon::Information, 4000);
             m_hideNoticeShown = true;
@@ -112,7 +112,7 @@ void WindowsTrayController::refreshUpdateState() {
     if (m_updater->updateAvailable() && !m_updater->availableVersion().isEmpty() &&
         m_notifiedVersion != m_updater->availableVersion() && m_tray) {
         m_notifiedVersion = m_updater->availableVersion();
-        m_tray->showMessage(QStringLiteral("Remote 可以更新"),
+        m_tray->showMessage(QStringLiteral("PlaDesk 可以更新"),
                             QStringLiteral("版本 %1 已可下载。").arg(m_updater->availableVersion()),
                             QSystemTrayIcon::Information, 5000);
     }

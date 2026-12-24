@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate Remote's single-source release version contract."""
+"""Validate PlaDesk's single-source release version contract."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 def project_version() -> tuple[str, int]:
     cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
-    match = re.search(r"project\(Remote VERSION (\d+)\.(\d+)\.(\d+)", cmake)
+    match = re.search(r"project\(PlaDesk VERSION (\d+)\.(\d+)\.(\d+)", cmake)
     if not match:
         raise ValueError("CMake project version is missing")
     major, minor, patch = (int(value) for value in match.groups())
@@ -23,20 +23,20 @@ def project_version() -> tuple[str, int]:
 
 
 def validate_template(version: str) -> None:
-    template = (ROOT / "packaging/remote-release.json.in").read_text(encoding="utf-8")
+    template = (ROOT / "packaging/pladesk-release.json.in").read_text(encoding="utf-8")
     required = (
         '"version": "@PROJECT_VERSION@"',
         '"versionCode": @REMOTE_VERSION_CODE@',
-        '"windows": "Remote-Setup-@PROJECT_VERSION@.exe"',
-        '"ubuntu": "remote-rdp_@PROJECT_VERSION@_amd64.deb"',
-        '"android": "Remote-Android-@PROJECT_VERSION@-arm64-debug.apk"',
+        '"windows": "PlaDesk-Setup-@PROJECT_VERSION@.exe"',
+        '"ubuntu": "pladesk-rdp_@PROJECT_VERSION@_amd64.deb"',
+        '"android": "PlaDesk-Android-@PROJECT_VERSION@-arm64-debug.apk"',
         '"keepPrevious": 1',
     )
     missing = [value for value in required if value not in template]
     if missing:
         raise ValueError(f"release template is missing contracts: {missing}")
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    stale = sorted(set(re.findall(r"Remote-Setup-(\d+\.\d+\.\d+)\.exe", readme)) - {version})
+    stale = sorted(set(re.findall(r"PlaDesk-Setup-(\d+\.\d+\.\d+)\.exe", readme)) - {version})
     if stale:
         print(f"warning: README contains historical installer examples: {', '.join(stale)}")
 
@@ -52,7 +52,7 @@ def validate_package_manifest(version: str) -> None:
 
 def validate_generated(path: pathlib.Path, version: str, version_code: int) -> None:
     data = json.loads(path.read_text(encoding="utf-8"))
-    if data.get("schema") != 1 or data.get("product") != "Remote":
+    if data.get("schema") != 1 or data.get("product") != "PlaDesk":
         raise ValueError("invalid release metadata identity")
     if data.get("version") != version or data.get("versionCode") != version_code:
         raise ValueError("generated version does not match CMake project version")
@@ -60,9 +60,9 @@ def validate_generated(path: pathlib.Path, version: str, version_code: int) -> N
         raise ValueError("invalid release channel")
     artifacts = data.get("artifacts", {})
     expected_artifacts = {
-        "windows": f"Remote-Setup-{version}.exe",
-        "ubuntu": f"remote-rdp_{version}_amd64.deb",
-        "android": f"Remote-Android-{version}-arm64-debug.apk",
+        "windows": f"PlaDesk-Setup-{version}.exe",
+        "ubuntu": f"pladesk-rdp_{version}_amd64.deb",
+        "android": f"PlaDesk-Android-{version}-arm64-debug.apk",
     }
     if artifacts != expected_artifacts:
         raise ValueError(
@@ -89,7 +89,7 @@ def main() -> int:
     except (OSError, ValueError, json.JSONDecodeError) as error:
         print(f"release metadata check failed: {error}", file=sys.stderr)
         return 1
-    print(f"Release metadata contract passed for Remote {version} ({version_code}).")
+    print(f"Release metadata contract passed for PlaDesk {version} ({version_code}).")
     return 0
 
 

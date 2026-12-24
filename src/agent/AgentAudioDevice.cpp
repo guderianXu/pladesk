@@ -264,7 +264,7 @@ struct AgentAudioCaptureDevice::Impl {
             "Screen", PW_KEY_STREAM_CAPTURE_SINK, "true", PW_KEY_STREAM_MONITOR, "true",
             nullptr);
         pw_stream *stream = pw_stream_new_simple(pw_main_loop_get_loop(loop),
-                                                 "Remote system audio", properties, &events,
+                                                 "PlaDesk system audio", properties, &events,
                                                  this);
         if (!stream) {
             pw_main_loop_destroy(loop);

@@ -17,7 +17,7 @@ private slots:
         QVERIFY(capture.supported());
 
         QWindow window;
-        window.setTitle(QStringLiteral("Remote Wayland keyboard capture test"));
+        window.setTitle(QStringLiteral("PlaDesk Wayland keyboard capture test"));
         window.resize(320, 160);
         window.show();
         window.requestActivate();

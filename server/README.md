@@ -1,4 +1,4 @@
-# Remote self-hosted server
+# PlaDesk self-hosted server
 
 This directory is an independently buildable C++20 control plane for the
 native Agent connection mode. Desktop payloads travel peer-to-peer (or through
@@ -46,8 +46,8 @@ Initialize a local owner account and start the API:
 
 ```bash
 export REMOTE_SERVER_DATA_DIR="$PWD/.local-server-data"
-./build-server/remote-server init-owner --username owner
-./build-server/remote-server serve
+./build-server/pladesk-server init-owner --username owner
+./build-server/pladesk-server serve
 ```
 
 The optional setup API accepts a random 256-bit code stored as `owner-setup-code` in the data
@@ -71,7 +71,7 @@ There is deliberately no unauthenticated Internet password-reset endpoint.
 Run this from the server console instead:
 
 ```bash
-remote-server reset-password
+pladesk-server reset-password
 ```
 
 The command reads the new password without terminal echo, invalidates all
@@ -87,7 +87,7 @@ From the repository root:
 ```
 
 OpenSSH requests the server password if a key is unavailable. It is never
-passed as an argument or stored by the deployment script. The separate Remote
+passed as an argument or stored by the deployment script. The separate PlaDesk
 owner password is requested interactively inside the new server container.
 
 The deployment also creates a private TURN REST secret, configures coturn, and
@@ -117,10 +117,10 @@ links and special files are rejected before anything is uploaded.
 When Docker Hub cannot be reached, an Ubuntu/Debian server with existing nginx can use:
 
 ```bash
-./scripts/deploy-self-hosted.sh --host <server-ip> --user <ssh-user> --owner <Remote-user> --native
+./scripts/deploy-self-hosted.sh --host <server-ip> --user <ssh-user> --owner <PlaDesk-user> --native
 ```
 
-This prompts for SSH/sudo and, only on first deployment, the Remote owner password. It builds and tests the server with one compiler job, installs `remote-agent` and `remote-agent-turn` systemd services, and adds a dedicated nginx HTTPS site without replacing existing sites. TCP 443/3478 and UDP 3478/49160–49200 must be allowed in the cloud security group. The private backend listens only on `127.0.0.1:28480`.
+This prompts for SSH/sudo and, only on first deployment, the PlaDesk owner password. It builds and tests the server with one compiler job, installs `remote-agent` and `remote-agent-turn` systemd services, and adds a dedicated nginx HTTPS site without replacing existing sites. TCP 443/3478 and UDP 3478/49160–49200 must be allowed in the cloud security group. The private backend listens only on `127.0.0.1:28480`.
 
 Native deployment also creates the read-only `/updates/windows-x64/` HTTPS namespace. The manifest
 is served with `Cache-Control: no-store`; versioned single-file installer artifacts are immutable. Publish a

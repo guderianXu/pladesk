@@ -107,7 +107,7 @@ int HttpServer::run() {
     acceptor.non_blocking(true);
     asio::thread_pool workers(m_config.workerThreads);
 
-    std::cout << "Remote server listening on " << m_config.bindAddress << ':' << m_config.port
+    std::cout << "PlaDesk server listening on " << m_config.bindAddress << ':' << m_config.port
               << " behind the HTTPS gateway\n";
     while (!stopRequested.load(std::memory_order_relaxed)) {
         tcp::socket socket(context);

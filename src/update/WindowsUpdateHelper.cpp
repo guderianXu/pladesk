@@ -77,7 +77,7 @@ bool isSafeUpdatePaths(const std::wstring &staged, const std::wstring &target) {
     if (!isAbsoluteLocalWindowsPath(staged) || !isAbsoluteLocalWindowsPath(target) ||
         hasDotComponent(staged) || hasDotComponent(target))
         return false;
-    static constexpr wchar_t targetName[] = L"remote.exe";
+    static constexpr wchar_t targetName[] = L"pladesk.exe";
     const std::size_t filename = target.find_last_of(L"\\/");
     if (filename == std::wstring::npos || !equalPath(target.substr(filename + 1), targetName))
         return false;
@@ -383,8 +383,8 @@ bool extractRuntimeArchive(const std::wstring &archive, const std::wstring &dest
 
 bool hasRequiredRuntime(const std::filesystem::path &root) {
     static constexpr const wchar_t *required[] = {
-        L"remote.exe", L"remote-updater.exe", L"remote-host-service.exe", L"remote-agent-host.exe",
-        L"remote-session-host.exe"};
+        L"pladesk.exe", L"pladesk-updater.exe", L"pladesk-host-service.exe", L"pladesk-agent-host.exe",
+        L"pladesk-session-host.exe"};
     std::error_code error;
     for (const wchar_t *name : required) {
         if (!std::filesystem::is_regular_file(root / name, error) || error)
@@ -432,7 +432,7 @@ void appendUpdateLog(const int code, const wchar_t *message) {
     const std::wstring common = commonAppDataPath();
     if (common.empty())
         return;
-    const std::wstring root = common + L"\\Remote";
+    const std::wstring root = common + L"\\PlaDesk";
     if (!CreateDirectoryW(root.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS)
         return;
     const std::wstring path = root + L"\\update.log";
@@ -462,9 +462,9 @@ void appendUpdateLog(const int code, const wchar_t *message) {
 void reportUpdateFailure(const int code, const wchar_t *message) {
     appendUpdateLog(code, message);
     const std::wstring detail =
-        std::wstring(message ? message : L"Remote 更新失败。") +
-        L"\n\n旧版本已尽量恢复并重新启动。诊断日志：\nC:\\ProgramData\\Remote\\update.log";
-    MessageBoxW(nullptr, detail.c_str(), L"Remote 更新失败",
+        std::wstring(message ? message : L"PlaDesk 更新失败。") +
+        L"\n\n旧版本已尽量恢复并重新启动。诊断日志：\nC:\\ProgramData\\PlaDesk\\update.log";
+    MessageBoxW(nullptr, detail.c_str(), L"PlaDesk 更新失败",
                 MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
 }
 
@@ -496,17 +496,17 @@ bool launchProtectedApply(const DWORD ownerPid, const std::wstring &staged,
     const std::wstring programFiles = programFilesPath();
     const std::wstring source = existingCanonicalPath(modulePath());
     const std::wstring installedUpdater =
-        existingCanonicalPath(installRoot + L"\\remote-updater.exe");
+        existingCanonicalPath(installRoot + L"\\pladesk-updater.exe");
     const std::wstring nonce = randomNonce();
     if (programFiles.empty() || source.empty() || installedUpdater.empty() || nonce.empty() ||
         !equalCanonicalPath(source, installedUpdater))
         return false;
 
-    const std::wstring maintenanceRoot = programFiles + L"\\Remote Maintenance";
+    const std::wstring maintenanceRoot = programFiles + L"\\PlaDesk Maintenance";
     if (!CreateDirectoryW(maintenanceRoot.c_str(), nullptr) &&
         GetLastError() != ERROR_ALREADY_EXISTS)
         return false;
-    const std::wstring child = maintenanceRoot + L"\\remote-maintenance-" + nonce + L".exe";
+    const std::wstring child = maintenanceRoot + L"\\pladesk-maintenance-" + nonce + L".exe";
     if (!CopyFileW(source.c_str(), child.c_str(), TRUE))
         return false;
 
@@ -599,7 +599,7 @@ void stopMatchingProcesses(const std::wstring &canonicalTarget) {
 }
 
 // A service is eligible only when SCM's configured executable, after removing
-// its command-line suffix, is the exact canonical remote.exe being updated.
+// its command-line suffix, is the exact canonical pladesk.exe being updated.
 std::wstring executableFromServiceCommand(const wchar_t *command) {
     if (!command)
         return {};
@@ -771,10 +771,10 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
         !pathWithin(canonicalRoot, canonicalProgramFiles) ||
         !hasRequiredRuntime(std::filesystem::path(canonicalRoot)) || !sha256File(staged, &actual) ||
         actual != expected) {
-        reportUpdateFailure(3, L"更新目标不是受保护的 Remote 安装目录，或下载文件校验失败。");
+        reportUpdateFailure(3, L"更新目标不是受保护的 PlaDesk 安装目录，或下载文件校验失败。");
         return 3;
     }
-    const std::wstring installedGui = canonicalRoot + L"\\remote.exe";
+    const std::wstring installedGui = canonicalRoot + L"\\pladesk.exe";
     if (!applyMode) {
         if (launchProtectedApply(pid, canonicalStaged, canonicalRoot, expectedText.c_str())) {
             appendUpdateLog(0, L"管理员更新助手已把安装任务交给受保护的维护进程。");
@@ -812,10 +812,10 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
         CloseHandle(process);
     }
 
-    const std::wstring oldService = canonicalRoot + L"\\remote-host-service.exe";
+    const std::wstring oldService = canonicalRoot + L"\\pladesk-host-service.exe";
     const auto services = stopServicesUsingTarget(existingCanonicalPath(oldService));
-    for (const wchar_t *name : {L"remote.exe", L"remote-updater.exe", L"remote-agent-host.exe",
-                                L"remote-session-host.exe"}) {
+    for (const wchar_t *name : {L"pladesk.exe", L"pladesk-updater.exe", L"pladesk-agent-host.exe",
+                                L"pladesk-session-host.exe"}) {
         const std::wstring processPath = existingCanonicalPath(canonicalRoot + L"\\" + name);
         if (!processPath.empty())
             stopMatchingProcesses(processPath);
@@ -837,7 +837,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
     const bool launched = serviceStarted && launchAsInteractiveUser(installedGui);
     if (!serviceStarted || !launched) {
         stopServicesUsingTarget(
-            existingCanonicalPath(canonicalRoot + L"\\remote-host-service.exe"));
+            existingCanonicalPath(canonicalRoot + L"\\pladesk-host-service.exe"));
         const std::wstring newGui = existingCanonicalPath(installedGui);
         if (!newGui.empty())
             stopMatchingProcesses(newGui);

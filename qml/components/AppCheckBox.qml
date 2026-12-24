@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls
-import Remote
+import PlaDesk
 
 CheckBox {
     id: control

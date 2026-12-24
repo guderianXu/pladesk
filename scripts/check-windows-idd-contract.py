@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail-closed static checks for the Remote Windows IDD source/package contract."""
+"""Fail-closed static checks for the PlaDesk Windows IDD source/package contract."""
 
 from pathlib import Path
 import re
@@ -14,7 +14,7 @@ INF = ROOT / "drivers/windows/RemoteIdd/RemoteIddDriver.inf"
 PROJECT = ROOT / "drivers/windows/RemoteIdd/RemoteIddDriver.vcxproj"
 INSTALL = ROOT / "packaging/windows/install-host-service.ps1"
 UNINSTALL = ROOT / "packaging/windows/uninstall-host-service.ps1"
-VERIFY = ROOT / "packaging/windows/verify-remote-capabilities.ps1"
+VERIFY = ROOT / "packaging/windows/verify-pladesk-capabilities.ps1"
 
 
 def require(text: str, pattern: str, label: str, errors: list[str]) -> None:
@@ -60,7 +60,7 @@ def main() -> int:
         for error in errors:
             print(f"ERROR: {error}", file=sys.stderr)
         return 1
-    print("Remote Windows IDD source/install contract OK; WDK compile and production signing remain separate gates.")
+    print("PlaDesk Windows IDD source/install contract OK; WDK compile and production signing remain separate gates.")
     return 0
 
 

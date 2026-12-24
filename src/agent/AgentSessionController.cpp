@@ -125,7 +125,7 @@ AgentSessionController::AgentSessionController(AgentAccountController *account,
     connect(&m_incomingTimer, &QTimer::timeout, this, &AgentSessionController::pollIncoming);
     m_offerTimeout.setSingleShot(true);
     connect(&m_offerTimeout, &QTimer::timeout, this,
-            [this] { fail(QStringLiteral("等待对端响应超时，请确认对方 Remote 正在运行。")); });
+            [this] { fail(QStringLiteral("等待对端响应超时，请确认对方 PlaDesk 正在运行。")); });
     m_reconnectTimer.setSingleShot(true);
     connect(&m_reconnectTimer, &QTimer::timeout, this, [this] {
         if (m_state == Reconnecting && m_role == Controller && validId(m_peerId))

@@ -4,6 +4,7 @@
 #include "agent/AgentQtInputMapper.h"
 #include "agent/AgentRemoteRuntime.h"
 #include "agent/AgentSessionController.h"
+#include "config/ApplicationIdentity.h"
 #include "config/ServerConfiguration.h"
 #include "core/SessionController.h"
 #include "diagnostics/BenchmarkRunner.h"
@@ -171,15 +172,14 @@ int main(int argc, char *argv[]) {
 #else
     QGuiApplication app(argc, argv);
 #endif
-    QCoreApplication::setOrganizationName(QStringLiteral("Remote"));
-    QCoreApplication::setApplicationName(QStringLiteral("Remote"));
+    QCoreApplication::setApplicationName(QStringLiteral("PlaDesk"));
     QCoreApplication::setApplicationVersion(QStringLiteral(REMOTE_APP_VERSION));
-    QGuiApplication::setApplicationDisplayName(QStringLiteral("Remote"));
+    QGuiApplication::setApplicationDisplayName(QStringLiteral("PlaDesk"));
     QGuiApplication::setDesktopFileName(QStringLiteral("io.remote.rdp"));
     QGuiApplication::setWindowIcon(remote::ui::applicationIcon());
 
     QCommandLineParser parser;
-    parser.setApplicationDescription(QStringLiteral("Remote RDP and Agent client"));
+    parser.setApplicationDescription(QStringLiteral("PlaDesk RDP and Agent client"));
     parser.addHelpOption();
     parser.addVersionOption();
     const QCommandLineOption benchmarkProfile(
@@ -213,13 +213,15 @@ int main(int argc, char *argv[]) {
         QStringLiteral("Preview the Windows update card for visual validation."));
     const QCommandLineOption installServerConfiguration(
         QStringLiteral("install-server-config"),
-        QStringLiteral("Validate and install a Remote server trust bundle."),
+        QStringLiteral("Validate and install a PlaDesk server trust bundle."),
         QStringLiteral("remote-server.json"));
     parser.addOptions({listProfiles, benchmarkProfile, benchmarkWidth, benchmarkHeight,
                        benchmarkSeconds, mobilePreview, mobilePreviewScreenshot,
                        mobilePreviewSize, updateUiPreview,
                        installServerConfiguration});
     parser.process(app);
+    // Resolve legacy storage after --help and --version have used the product name.
+    remote::config::setApplicationIdentity();
 
     const bool mobilePreviewRequested =
         parser.isSet(mobilePreview) || parser.isSet(mobilePreviewScreenshot);
@@ -246,7 +248,7 @@ int main(int argc, char *argv[]) {
             qCritical().noquote() << configurationError;
             return EXIT_FAILURE;
         }
-        qInfo().noquote() << QStringLiteral("服务器配置已安装到 %1；请重新启动 Remote。")
+        qInfo().noquote() << QStringLiteral("服务器配置已安装到 %1；请重新启动 PlaDesk。")
                                  .arg(installedPath);
         return EXIT_SUCCESS;
     }
@@ -469,8 +471,8 @@ int main(int argc, char *argv[]) {
 #else
         mobilePreviewRequested;
 #endif
-    engine.load(QUrl(useMobileShell ? QStringLiteral("qrc:/Remote/qml/AndroidMain.qml")
-                                    : QStringLiteral("qrc:/Remote/qml/Main.qml")));
+    engine.load(QUrl(useMobileShell ? QStringLiteral("qrc:/PlaDesk/qml/AndroidMain.qml")
+                                    : QStringLiteral("qrc:/PlaDesk/qml/Main.qml")));
     if (updateController.enabled())
         QTimer::singleShot(2500, &updateController,
                            &remote::update::UpdateController::checkForUpdates);

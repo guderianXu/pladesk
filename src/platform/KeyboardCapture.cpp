@@ -364,7 +364,7 @@ bool KeyboardCapture::capture(QWindow *window)
     // Mutter deliberately ignores an otherwise successful XGrabKeyboard from
     // an untrusted XWayland client. Mark this concrete window as a remote-viewer
     // style client before taking the grab so Super/Win and other compositor
-    // shortcuts are delivered to Remote instead of the local desktop.
+    // shortcuts are delivered to PlaDesk instead of the local desktop.
     QString authorizationError;
     if (!advertiseXWaylandKeyboardGrab(connection, nativeWindow, true,
                                        &authorizationError)) {

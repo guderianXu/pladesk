@@ -39,7 +39,7 @@ void serviceLog(const std::wstring_view message, const DWORD error = ERROR_SUCCE
     if (length == 0 || length >= programData.size())
         return;
     std::wstring directory(programData.data(), length);
-    directory += L"\\Remote";
+    directory += L"\\PlaDesk";
     if (!CreateDirectoryW(directory.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS)
         return;
     const std::wstring path = directory + L"\\host-service.log";
@@ -124,9 +124,9 @@ class ServiceRuntime final {
         if (!randomNonce(&m_bridgeNonce))
             return false;
         if (m_virtualDisplay.start()) {
-            serviceLog(L"Remote virtual display device ready");
+            serviceLog(L"PlaDesk virtual display device ready");
         } else {
-            serviceLog(L"Remote virtual display device unavailable",
+            serviceLog(L"PlaDesk virtual display device unavailable",
                        static_cast<DWORD>(m_virtualDisplay.lastResult()));
         }
         return true;
@@ -337,8 +337,8 @@ class ServiceRuntime final {
             return {};
         executable.resize(slash + 1);
         executable += desktop == remote::host::WindowsHostDesktopKind::Winlogon
-                          ? L"remote-session-host.exe"
-                          : L"remote-agent-host.exe";
+                          ? L"pladesk-session-host.exe"
+                          : L"pladesk-agent-host.exe";
         return executable;
     }
 
@@ -557,7 +557,7 @@ void WINAPI serviceMain(DWORD, LPWSTR *) {
     if (!g_statusHandle)
         return;
     reportStatus(SERVICE_START_PENDING);
-    serviceLog(L"Remote Host service starting");
+    serviceLog(L"PlaDesk Host service starting");
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_stopEvent) {
         reportStatus(SERVICE_STOPPED, GetLastError());
@@ -571,13 +571,13 @@ void WINAPI serviceMain(DWORD, LPWSTR *) {
     }
     g_runtime.refreshActiveSession();
     reportStatus(SERVICE_RUNNING);
-    serviceLog(L"Remote Host service running");
+    serviceLog(L"PlaDesk Host service running");
     while (WaitForSingleObject(g_stopEvent, ReconcileIntervalMs) == WAIT_TIMEOUT)
         g_runtime.reconcile();
     g_runtime.shutdown();
     CloseHandle(g_stopEvent);
     g_stopEvent = nullptr;
-    serviceLog(L"Remote Host service stopped");
+    serviceLog(L"PlaDesk Host service stopped");
     reportStatus(SERVICE_STOPPED);
 }
 

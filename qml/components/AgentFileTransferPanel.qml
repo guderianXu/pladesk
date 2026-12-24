@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Remote
+import PlaDesk
 
 // The popup owns a named scrollable contentItem so the sheet can measure and
 // constrain itself in portrait and landscape layouts.

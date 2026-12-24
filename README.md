@@ -2,7 +2,7 @@
 
 PlaDesk 是一个以 C++、Qt 6 和 FreeRDP 3 构建的极简跨平台远控客户端。它保留 Linux、Windows、macOS 与 Android 上的 RDP 兼容模式，目标远端包括 Windows 与提供 RDP 服务的 Ubuntu 桌面；同时提供需要双端安装的原生 Agent 模式。
 
-`server/` 已加入面向个人自托管的 Agent 远控控制面：两端都安装 Remote，通过账号和设备身份建立连接，不依赖 Windows RDP 服务。应用保留一等的 RDP 直连与已保存档案，并新增账号、当前电脑和已登记设备界面。控制面、身份/信令、X25519/HKDF 会话密钥、短期 TURN 凭据和原生媒体核心均已接入构建；Agent 仍是实验性基础设施，不应称为已完成端到端验收的远控产品。服务端构建、密码重置、一键部署和迁移见 [server/README.md](server/README.md)。
+`server/` 已加入面向个人自托管的 Agent 远控控制面：两端都安装 PlaDesk，通过账号和设备身份建立连接，不依赖 Windows RDP 服务。应用保留一等的 RDP 直连与已保存档案，并新增账号、当前电脑和已登记设备界面。控制面、身份/信令、X25519/HKDF 会话密钥、短期 TURN 凭据和原生媒体核心均已接入构建；Agent 仍是实验性基础设施，不应称为已完成端到端验收的远控产品。服务端构建、密码重置、一键部署和迁移见 [server/README.md](server/README.md)。
 
 ## 选择连接方式
 
@@ -11,7 +11,9 @@ PlaDesk 是一个以 C++、Qt 6 和 FreeRDP 3 构建的极简跨平台远控客�
 | RDP 直连 | 连接已提供 RDP 服务的 Windows 或 Ubuntu 桌面 | 在客户端填写主机、端口和账号即可，无需部署 Agent 服务 |
 | 自托管 Agent（实验性） | 在自己的设备间发起远程会话 | 按[部署说明](server/README.md)配置服务，两端安装客户端并登记设备 |
 
-现有程序、安装包和配置目录沿用 `Remote` 名称，便于已有用户继续使用原来的配置。
+客户端命令为 `pladesk`，服务端命令为 `pladesk-server`。升级时保留原有的 Android 应用 ID、系统凭据标识和 Agent 协议，已保存的连接和设备身份可继续使用。
+
+从旧版 Windows 客户端升级时，请先卸载旧程序，再手动运行一次 `PlaDesk-Setup-<版本>.exe`。旧客户端的自动更新只识别旧文件名。自托管管理员需更新服务端的下载路径规则后再发布新版安装包。
 
 ## 当前能力
 
@@ -86,7 +88,7 @@ sudo apt install cmake ninja-build qt6-base-dev qt6-declarative-dev \
 cmake --preset linux-system
 cmake --build --preset linux-system
 ctest --preset linux-system
-./build-linux-system/remote
+./build-linux-system/pladesk
 ```
 
 原生 Agent 模式还需要项目固定的 libdatachannel。它不覆盖系统库，使用同一套
@@ -121,13 +123,13 @@ cmake --install build-linux-system --prefix "$HOME/.local"
 gtk-launch io.remote.rdp.desktop
 ```
 
-安装会写入 `~/.local/share/applications/io.remote.rdp.desktop` 和对应的 hicolor SVG 图标；直接运行构建目录中的 `remote` 也会使用内嵌生成的同款窗口图标。
+安装会写入 `~/.local/share/applications/io.remote.rdp.desktop` 和对应的 hicolor SVG 图标；直接运行构建目录中的 `pladesk` 也会使用内嵌生成的同款窗口图标。
 
 发布给其他 Ubuntu 电脑时可生成带版本号的 `.deb`，它会携带应用、桌面入口、图标和外部服务器信任配置，并声明 Qt Quick/QML 运行时依赖：
 
 ```bash
 cpack --config build-linux-system/CPackConfig.cmake -G DEB
-sudo apt install ./dist/remote-rdp_0.8.7_amd64.deb
+sudo apt install ./dist/pladesk-rdp_0.8.15_amd64.deb
 ```
 
 ### Windows：vcpkg
@@ -142,14 +144,14 @@ $env:VCPKG_ROOT = (Resolve-Path .deps/vcpkg).Path
 cmake --preset windows-vcpkg
 cmake --build --preset windows-vcpkg
 ctest --preset windows-vcpkg
-.\build-windows-vcpkg\remote.exe
+.\build-windows-vcpkg\pladesk.exe
 ```
 
-第一次会从固定 baseline 构建 Qt、FreeRDP、FFmpeg 和 QtKeychain，耗时明显长于后续增量构建。vcpkg 的默认 Windows triplet 使用动态库；生成可分发目录时还需要运行部署/打包流程，不能只复制 `remote.exe`。
+第一次会从固定 baseline 构建 Qt、FreeRDP、FFmpeg 和 QtKeychain，耗时明显长于后续增量构建。vcpkg 的默认 Windows triplet 使用动态库；生成可分发目录时还需要运行部署/打包流程，不能只复制 `pladesk.exe`。
 
 Linux 上也可交叉编译 Windows x64（MinGW 社区 triplet）：安装 `g++-mingw-w64-x86-64-posix`，然后执行 `bash scripts/build-windows-cross.sh`。脚本固定工具搜索路径，并以项目内的 `x64-linux-dynamic-release` 构建宿主 Qt 工具；动态宿主 Qt 与动态 Windows 目标保持工具能力一致（包括 QtDeclarative 的 `qmltime`），同时避免 Debug 工具占用大量空间。可用 `REMOTE_WINDOWS_BUILD_JOBS=8` 控制并行度。下载前会通过 `cache-windows-source-mirrors.sh` 缓存四个受上游访问限制影响的源码包，镜像内容必须与固定 baseline 的 SHA512 完全一致；已有文件不匹配时拒绝覆盖。产物必须连同依赖 DLL、Qt plugins 和 QML 模块一起分发；交叉编译或 Wine 冒烟检查不能替代 Windows 真机远控验收。`cmake/vcpkg-ports` 保留了当前 FreeRDP 的 MinGW 兼容补丁，不改变固定版本。
 
-构建完成后，`cmake -P scripts/package-windows-cross.cmake` 会按当前 CMake 版本生成单文件安装包，例如 `dist/Remote-Setup-0.8.15.exe`。安装包内含客户端、主机服务、会话主机、卸载程序、运行库、Qt 插件/QML、Windows 多尺寸图标和第三方许可证；安装后会创建开始菜单及所有用户桌面的快捷方式。打包前会自动执行递归 PE 依赖闭包检查。运行时目录只是构建暂存，不再向用户分发 ZIP。脚本默认拒绝覆盖已有产物，可以用 `-DINSTALLER_OUTPUT=/absolute/path/to/Remote-Setup-x.y.z.exe` 指定新输出位置。
+构建完成后，`cmake -P scripts/package-windows-cross.cmake` 会按当前 CMake 版本生成单文件安装包，例如 `dist/PlaDesk-Setup-0.8.15.exe`。安装包内含客户端、主机服务、会话主机、卸载程序、运行库、Qt 插件/QML、Windows 多尺寸图标和第三方许可证；安装后会创建开始菜单及所有用户桌面的快捷方式。打包前会自动执行递归 PE 依赖闭包检查。运行时目录只是构建暂存，不再向用户分发 ZIP。脚本默认拒绝覆盖已有产物，可以用 `-DINSTALLER_OUTPUT=/absolute/path/to/PlaDesk-Setup-x.y.z.exe` 指定新输出位置。
 
 打包后也可对 `build-windows-cross-0.5.0/package-runtime-x.y.z` 再次运行 `scripts/check-windows-runtime.py`，检查 PE 静态 DLL 依赖是否闭合（仅程序根目录、当前 DLL 目录及显式 Windows 系统库允许列表；不借用本机 PATH 中的其他库）。它不替代动态插件加载、符号兼容性或真实 Windows 运行测试。
 
@@ -167,7 +169,7 @@ export VCPKG_ROOT="$PWD/.deps/vcpkg"
 cmake --preset macos-vcpkg
 cmake --build --preset macos-vcpkg
 ctest --preset macos-vcpkg
-./build-macos-vcpkg/remote
+./build-macos-vcpkg/pladesk
 ```
 
 preset 不强制 `x64-osx` 或 `arm64-osx`，会使用当前主机的原生 vcpkg triplet。
@@ -209,7 +211,7 @@ cmake --build build-android-arm64 --target apk
 25.1.8937393、SDK Platform/Build Tools 33 和 JDK 17。Qt 6.6.3 附带的
 Android Gradle Plugin 7.4.1 不应使用 JDK 21 打包。
 
-Qt/Gradle 的原始 Debug APK 位于 Android 构建目录的 `android-build` 子目录；统一发布文件复制为 `dist/Remote-Android-<版本>-arm64-debug.apk`，其名称同时写入 `remote-release.json`。商店发布时使用 Qt 的 `aab` 目标并配置独立的正式签名，不能把 Debug 签名包当作生产发布物。`REMOTE_ANDROID_DEPS_ROOT` 中的依赖必须是 Android 产物；不能把 Ubuntu 的 `.so` 或 CMake package 混入 Android 构建。
+Qt/Gradle 的原始 Debug APK 位于 Android 构建目录的 `android-build` 子目录；统一发布文件复制为 `dist/PlaDesk-Android-<版本>-arm64-debug.apk`，其名称同时写入 `pladesk-release.json`。商店发布时使用 Qt 的 `aab` 目标并配置独立的正式签名，不能把 Debug 签名包当作生产发布物。`REMOTE_ANDROID_DEPS_ROOT` 中的依赖必须是 Android 产物；不能把 Ubuntu 的 `.so` 或 CMake package 混入 Android 构建。
 
 当前 Android 端交互约定：
 
@@ -222,7 +224,7 @@ Qt/Gradle 的原始 Debug APK 位于 Android 构建目录的 `android-build` 子
 没有 Android 工具链时，可以在桌面构建中预览并检查移动端 QML（这不等同于真机验收）：
 
 ```bash
-./build/remote --mobile-preview
+./build/pladesk --mobile-preview
 ```
 
 本仓库不会把 SDK、NDK、签名密钥或预编译私有依赖提交到源码目录。Android 的真实验收必须在真机上覆盖触摸、中文输入法、旋转、剪贴板、前后台切换和断线重连。
@@ -240,7 +242,7 @@ sudo apt install libavcodec-dev libavutil-dev libavformat-dev \
 cmake --preset linux-h264
 cmake --build --preset linux-h264
 ctest --preset linux-h264
-./build-linux-h264/remote
+./build-linux-h264/pladesk
 ```
 
 需要尝试 Intel/AMD VAAPI 硬件 H.264 解码时，使用 `REMOTE_FREERDP_ENABLE_VAAPI=ON ./scripts/build-freerdp-h264.sh`。VAAPI 在 FreeRDP 3.30 中仍标注为实验性；运行日志只有在服务器实际协商 H.264 时才会报告硬解启用。
@@ -248,8 +250,8 @@ ctest --preset linux-h264
 可以用已保存连接做无窗口的可重复帧率基准。它复用生产连接、凭据库、证书固定和动态分辨率路径，但不创建 Qt Quick 窗口，因此测到的是协议解码与应用帧交付速率，不包含最终 GPU 合成耗时：
 
 ```bash
-./build-h264/remote --list-profiles
-QT_QPA_PLATFORM=offscreen ./build-h264/remote \
+./build-h264/pladesk --list-profiles
+QT_QPA_PLATFORM=offscreen ./build-h264/pladesk \
   --benchmark-profile <上一步显示的UUID> \
   --benchmark-width 1920 --benchmark-height 1080 \
   --benchmark-seconds 20
@@ -258,11 +260,11 @@ QT_QPA_PLATFORM=offscreen ./build-h264/remote \
 Linux 的单屏单 GPU 环境默认优先 Vulkan；多屏或混合显卡默认使用 OpenGL。多输出 NVIDIA Wayland 上会自动改由 XWayland/OpenGL 呈现，避免 Qt 6.4 原生 Wayland/OpenGL 全屏黑屏。要显式恢复原生 Wayland，可使用 `QT_QPA_PLATFORM=wayland`；若需显式选择渲染后端：
 
 ```bash
-QSG_RHI_BACKEND=opengl ./build/remote
-QSG_RHI_BACKEND=vulkan ./build/remote
+QSG_RHI_BACKEND=opengl ./build/pladesk
+QSG_RHI_BACKEND=vulkan ./build/pladesk
 ```
 
-RDP 兼容模式下，远端 Ubuntu 需要启用 GNOME Remote Desktop 的 RDP 服务或安装并配置 xrdp；该模式不会自动在远端安装 Agent。原生 Agent 模式则要求控制端和被控端都安装 Remote，并通过前述控制面完成设备配对。
+RDP 兼容模式下，远端 Ubuntu 需要启用 GNOME Remote Desktop 的 RDP 服务或安装并配置 xrdp；该模式不会自动在远端安装 Agent。原生 Agent 模式则要求控制端和被控端都安装 PlaDesk，并通过前述控制面完成设备配对。
 
 在 Linux 上，保存密码还要求桌面会话提供 Secret Service 或 KWallet。若系统凭据库不可用或被锁定，应用会明确提示且不会退化为 QSettings 明文保存。系统凭据库保护的是密码的静态落盘；它不承诺隔离同一操作系统用户上下文中的其他恶意进程。
 
@@ -279,10 +281,10 @@ Agent 模式会自动扫描控制端最多四个手柄，并通过独立的加�
 evdev，并需要当前用户拥有 `/dev/input/event*` 的读取权限。
 
 Linux 被控端通过内核 `/dev/uinput` 创建 Xbox 360 兼容虚拟手柄，需要加载 `uinput` 模块，
-并给运行 Remote 的用户授予 `/dev/uinput` 写权限（Ubuntu 通常通过 `input` 组完成，修改组后
+并给运行 PlaDesk 的用户授予 `/dev/uinput` 写权限（Ubuntu 通常通过 `input` 组完成，修改组后
 需重新登录）。Windows 被控端直接使用静态链接的 ViGEmClient 创建 Xbox 360 虚拟设备，
 不再依赖 VIIPER localhost 服务。Windows 安装包固定携带官方签名的 ViGEmBus 1.22.0，并仅在
-系统缺少该共享驱动时安装；首次安装后可能需要重启 Windows。卸载 Remote 不会删除该驱动，
+系统缺少该共享驱动时安装；首次安装后可能需要重启 Windows。卸载 PlaDesk 不会删除该驱动，
 以免破坏其他手柄软件。ViGEmBus 已于 2023 年停止维护，本项目通过固定官方归档和 SHA-512
 校验控制供应链风险。远控工具栏会明确显示远端是否已启用原生手柄。
 
@@ -296,17 +298,17 @@ Vulkan 加速的是 Qt Quick 的纹理上传、缩放、合成和呈现，不等
 
 ## Windows 完整运行时更新
 
-Windows 首次直接运行单文件 `Remote-Setup-x.y.z.exe` 并安装主机服务。此后应用启动会通过内置 CA 检查个人服务器上的版本清单；发现新版本时，在“我的设备”页和系统托盘显示非阻塞提示。下载固定在同一 HTTPS 源，拒绝跨站重定向，并同时校验文件大小和 SHA-256。选择“安装并重启”后，应用启动同一个已校验安装包；安装包通过短生命周期的 `runas` 子进程请求 UAC、停止主机服务和旧界面、替换完整运行时、重启服务并以普通用户重新打开界面。
+Windows 首次直接运行单文件 `PlaDesk-Setup-x.y.z.exe` 并安装主机服务。此后应用启动会通过内置 CA 检查个人服务器上的版本清单；发现新版本时，在“我的设备”页和系统托盘显示非阻塞提示。下载固定在同一 HTTPS 源，拒绝跨站重定向，并同时校验文件大小和 SHA-256。选择“安装并重启”后，应用启动同一个已校验安装包；安装包通过短生命周期的 `runas` 子进程请求 UAC、停止主机服务和旧界面、替换完整运行时、重启服务并以普通用户重新打开界面。
 
 从 v0.7.2 起，应用内更新不再依赖当前启动目录里的旧更新助手，而是直接运行完整安装包。维护阶段会停止占用正式安装目录的服务和界面；安装失败或用户取消 UAC 时会重新打开原有已安装版本。v0.7.1 及更早版本不识别新的安装包清单，需要手动运行一次最新安装包完成迁移。
 
-日常 `remote.exe` 始终使用普通用户权限，以免破坏与 Explorer、剪贴板和普通桌面应用之间的交互。只有短生命周期的维护助手需要管理员权限；真正的无人值守能力由已安装的 LocalSystem 主机服务提供。关闭主窗口会隐藏到 Windows 通知区域，托盘菜单可以重新打开、检查/安装更新或仅退出用户界面；退出界面不会停止主机服务。
+日常 `pladesk.exe` 始终使用普通用户权限，以免破坏与 Explorer、剪贴板和普通桌面应用之间的交互。只有短生命周期的维护助手需要管理员权限；真正的无人值守能力由已安装的 LocalSystem 主机服务提供。关闭主窗口会隐藏到 Windows 通知区域，托盘菜单可以重新打开、检查/安装更新或仅退出用户界面；退出界面不会停止主机服务。
 
 构建完成后发布版本化安装包：
 
 ```bash
 ./scripts/publish-windows-update.sh \
-  --installer dist/Remote-Setup-0.8.15.exe --version 0.8.3 \
+  --installer dist/PlaDesk-Setup-0.8.15.exe --version 0.8.15 \
   --host <server-ip> --user <ssh-user> --notes "本次更新说明"
 ```
 
@@ -314,4 +316,4 @@ Windows 首次直接运行单文件 `Remote-Setup-x.y.z.exe` 并安装主机服�
 
 ## 键盘捕获限制
 
-在 X11 上，远程会话连接并捕获键盘后，应用会使用窗口系统级 grab。Wayland 下，Remote 会为当前获得键盘焦点的远控窗口申请 `keyboard-shortcuts-inhibit`，让合成器把 `Win+D` 等原本由桌面处理的组合键交给 Remote；窗口失焦、隐藏或关闭时立即释放。合成器仍可保留紧急恢复组合键。`Ctrl+Alt+Shift` 可主动释放捕获，工具栏的“发送 Win+D”继续作为显式兜底。
+在 X11 上，远程会话连接并捕获键盘后，应用会使用窗口系统级 grab。Wayland 下，PlaDesk 会为当前获得键盘焦点的远控窗口申请 `keyboard-shortcuts-inhibit`，让合成器把 `Win+D` 等原本由桌面处理的组合键交给 PlaDesk；窗口失焦、隐藏或关闭时立即释放。合成器仍可保留紧急恢复组合键。`Ctrl+Alt+Shift` 可主动释放捕获，工具栏的“发送 Win+D”继续作为显式兜底。

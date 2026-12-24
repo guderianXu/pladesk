@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-    echo "Usage: $0 --installer <Remote-Setup-x.y.z.exe> --version <x.y.z> --host <IPv4-or-DNS> --user <ssh-user> [--signing-key <Ed25519.pem>] [--port <ssh-port>] [--notes <text>] [--keep-releases <1-10>]" >&2
+    echo "Usage: $0 --installer <PlaDesk-Setup-x.y.z.exe> --version <x.y.z> --host <IPv4-or-DNS> --user <ssh-user> [--signing-key <Ed25519.pem>] [--port <ssh-port>] [--notes <text>] [--keep-releases <1-10>]" >&2
 }
 
 installer=""
@@ -40,7 +40,7 @@ if [[ ! "$keep_releases" =~ ^[0-9]+$ ]] || ((keep_releases < 1 || keep_releases 
 project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 working_directory="$(mktemp -d remote-windows-update.XXXXXX)"
 control_path="$working_directory/control"
-artifact="$working_directory/Remote-Setup-$version.exe"
+artifact="$working_directory/PlaDesk-Setup-$version.exe"
 manifest="$working_directory/manifest.json"
 pruner="$working_directory/remote-prune-windows-updates.sh"
 target="$ssh_user@$server_host"
@@ -53,8 +53,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-if [[ "$(basename -- "$installer")" != "Remote-Setup-$version.exe" ]]; then
-    echo "Installer must be named Remote-Setup-$version.exe" >&2
+if [[ "$(basename -- "$installer")" != "PlaDesk-Setup-$version.exe" ]]; then
+    echo "Installer must be named PlaDesk-Setup-$version.exe" >&2
     exit 2
 fi
 cp -- "$installer" "$artifact"
@@ -72,17 +72,17 @@ directory=/var/www/remote-agent-updates/windows-x64
 # to the TTY for a safely masked password prompt.
 ssh -tt "${ssh_options[@]}" "$target" \
     "sudo install -d -m 0755 '$directory' && \
-     sudo install -m 0644 '/tmp/Remote-Setup-$version.exe' '$directory/Remote-Setup-$version.exe.new' && \
+     sudo install -m 0644 '/tmp/PlaDesk-Setup-$version.exe' '$directory/PlaDesk-Setup-$version.exe.new' && \
      sudo install -m 0644 /tmp/manifest.json '$directory/manifest.json.new' && \
-     sudo mv -f '$directory/Remote-Setup-$version.exe.new' '$directory/Remote-Setup-$version.exe' && \
+     sudo mv -f '$directory/PlaDesk-Setup-$version.exe.new' '$directory/PlaDesk-Setup-$version.exe' && \
      sudo mv -f '$directory/manifest.json.new' '$directory/manifest.json' && \
-     rm -f -- '/tmp/Remote-Setup-$version.exe' /tmp/manifest.json"
+     rm -f -- '/tmp/PlaDesk-Setup-$version.exe' /tmp/manifest.json"
 
 curl --noproxy '*' --fail --silent --show-error --cacert "$project_root/assets/certs/personal-server-ca.pem" \
     "https://$server_host/updates/windows-x64/manifest.json" >"$working_directory/served.json"
 cmp --silent "$manifest" "$working_directory/served.json"
 served_hash="$(curl --noproxy '*' --fail --silent --show-error --cacert "$project_root/assets/certs/personal-server-ca.pem" \
-    "https://$server_host/updates/windows-x64/Remote-Setup-$version.exe" | sha256sum | awk '{print $1}')"
+    "https://$server_host/updates/windows-x64/PlaDesk-Setup-$version.exe" | sha256sum | awk '{print $1}')"
 expected_hash="$(sha256sum "$artifact" | awk '{print $1}')"
 if [[ "$served_hash" != "$expected_hash" ]]; then
     echo "Published installer hash verification failed." >&2
@@ -94,4 +94,4 @@ fi
 ssh -tt "${ssh_options[@]}" "$target" \
     "sudo bash /tmp/remote-prune-windows-updates.sh '$directory' '$keep_releases' && \
      rm -f -- /tmp/remote-prune-windows-updates.sh"
-echo "Published Remote $version; SHA-256 $expected_hash; retained latest $keep_releases release(s)"
+echo "Published PlaDesk $version; SHA-256 $expected_hash; retained latest $keep_releases release(s)"

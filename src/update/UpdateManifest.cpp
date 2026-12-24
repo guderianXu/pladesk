@@ -21,7 +21,7 @@ const QRegularExpression ExecutableArtifactPattern(
 const QRegularExpression RuntimeArtifactPattern(
     QStringLiteral(R"(^/updates/windows-x64/remote-runtime-[0-9]+\.[0-9]+\.[0-9]+\.zip$)"));
 const QRegularExpression InstallerArtifactPattern(
-    QStringLiteral(R"(^/updates/windows-x64/Remote-Setup-[0-9]+\.[0-9]+\.[0-9]+\.exe$)"));
+    QStringLiteral(R"(^/updates/windows-x64/PlaDesk-Setup-[0-9]+\.[0-9]+\.[0-9]+\.exe$)"));
 const QRegularExpression HashPattern(QStringLiteral(R"(^[0-9a-f]{64}$)"));
 const QRegularExpression PayloadPattern(QStringLiteral(R"(^[0-9a-f]+$)"));
 const QRegularExpression SignaturePattern(QStringLiteral(R"(^[0-9a-f]{128}$)"));

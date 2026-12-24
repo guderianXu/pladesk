@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
-import Remote
+import PlaDesk
 
 Rectangle {
     id: root

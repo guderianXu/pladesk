@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import Remote
+import PlaDesk
 
 ColumnLayout {
     id: root

@@ -189,7 +189,7 @@ void AccountStore::createOwner(const std::string_view username, const std::strin
     if (sqlite3_step(statement.get()) != SQLITE_DONE) {
         if (sqlite3_extended_errcode(m_database) == SQLITE_CONSTRAINT_PRIMARYKEY ||
             sqlite3_extended_errcode(m_database) == SQLITE_CONSTRAINT_UNIQUE) {
-            throw std::runtime_error("Remote owner account already exists");
+            throw std::runtime_error("PlaDesk owner account already exists");
         }
         throw std::runtime_error(sqlite3_errmsg(m_database));
     }
@@ -211,7 +211,7 @@ void AccountStore::resetOwnerPassword(const std::string_view password) {
         sqlite3_bind_int64(update.get(), 5, static_cast<sqlite3_int64>(digest.parallelism));
         checkDone(m_database, update.get());
         if (sqlite3_changes(m_database) != 1)
-            throw std::runtime_error("Remote owner account has not been initialized");
+            throw std::runtime_error("PlaDesk owner account has not been initialized");
         execute(m_database, "DELETE FROM sessions;");
         if (tableExists(m_database, "agent_sessions")) {
             execute(m_database, "UPDATE agent_sessions SET state='cancelled' "

@@ -1,6 +1,6 @@
-# Remote Indirect Display Driver
+# PlaDesk Indirect Display Driver
 
-`RemoteIdd` is the Windows UMDF/IddCx component that gives the Remote Agent an
+`RemoteIdd` is the Windows UMDF/IddCx component that gives the PlaDesk Agent an
 independent desktop surface. It deliberately exposes no video transport: Windows
 composes the virtual monitor and the existing Agent capture/codec pipeline consumes
 that monitor through DXGI.
@@ -27,5 +27,5 @@ device. The Agent then uses the narrow RMVD v1 query/set-mode IOCTL contract fro
 explicit activation request, and identical requests are idempotent.
 
 This implementation follows Microsoft's MIT-licensed Indirect Display Driver sample
-for the IddCx lifecycle and swap-chain draining pattern, with Remote-specific mode,
+for the IddCx lifecycle and swap-chain draining pattern, with PlaDesk-specific mode,
 security and hot-plug ownership.

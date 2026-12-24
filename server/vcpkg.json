@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
-  "name": "remote-self-hosted-server",
+  "name": "pladesk-self-hosted-server",
   "version-semver": "0.1.0",
   "dependencies": [
     "boost-beast",

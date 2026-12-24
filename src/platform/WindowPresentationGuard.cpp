@@ -85,7 +85,7 @@ void WindowPresentationGuard::inspect() {
     // QtWayland 6.4 can accept a stale maximized/windowed configure after
     // QWindow has already reported FullScreen. The state then says fullscreen
     // while the wl_surface has the old size, leaving the UI stuck and pointer
-    // coordinates wrong. Only repair Remote-owned fullscreen windows, wait for
+    // coordinates wrong. Only repair PlaDesk-owned fullscreen windows, wait for
     // normal configure settling, and perform at most one state round-trip.
     const bool ownsFullScreen = m_window->property("fullScreenOwner").toInt() != 0;
     if (!ownsFullScreen && m_geometryRecoveryPending) {

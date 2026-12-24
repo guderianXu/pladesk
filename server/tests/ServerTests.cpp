@@ -793,10 +793,10 @@ int main() {
         devicePresenceAndSignaling();
         apiDeviceSignalingExchange();
         malformedSessionIdentityFailsClosed();
-        std::cout << "All Remote server tests passed\n";
+        std::cout << "All PlaDesk server tests passed\n";
         return 0;
     } catch (const std::exception &exception) {
-        std::cerr << "Remote server test failure: " << exception.what() << '\n';
+        std::cerr << "PlaDesk server test failure: " << exception.what() << '\n';
         return 1;
     }
 }

@@ -186,7 +186,7 @@ bool ServerConfigurationLoader::load(ServerConfiguration *configuration, QString
         }
     }
     if (error) {
-        *error = QStringLiteral("未找到 remote-server.json。请重新安装 Remote，或导入服务器配置。");
+        *error = QStringLiteral("未找到 remote-server.json。请重新安装 PlaDesk，或导入服务器配置。");
     }
     return false;
 }

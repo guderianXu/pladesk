@@ -13,10 +13,14 @@ tree_hash() {
 }
 
 mkdir -p "${TEST_ROOT}/bin" "${TEST_ROOT}/project/.deps/windows-x64" \
-    "${TEST_ROOT}/project/cmake/triplets" \
+    "${TEST_ROOT}/project/cmake/triplets" "${TEST_ROOT}/project/scripts" \
     "${TEST_ROOT}/vcpkg/scripts/buildsystems" "${TEST_ROOT}/vcpkg/scripts/toolchains" "${TEST_ROOT}/cache"
 printf 'legacy prefix must stay untouched\n' > "${TEST_ROOT}/project/.deps/windows-x64/sentinel"
 legacy_before="$(tree_hash "${TEST_ROOT}/project/.deps/windows-x64")"
+
+# Keep the cross-build test offline, including the gamepad dependency bootstrap.
+printf '#!/usr/bin/env bash\nexit 0\n' > "${TEST_ROOT}/project/scripts/bootstrap-windows-gamepad.sh"
+chmod +x "${TEST_ROOT}/project/scripts/bootstrap-windows-gamepad.sh"
 
 cat > "${TEST_ROOT}/bin/cmake" <<'EOF'
 #!/usr/bin/env bash
@@ -88,6 +92,8 @@ grep -Fq -- '-DVCPKG_MANIFEST_INSTALL=OFF' "${TEST_ROOT}/calls.log" || fail 'man
 grep -Fq -- '-DVCPKG_OVERLAY_TRIPLETS=' "${TEST_ROOT}/calls.log" || fail 'CMake overlay triplet missing'
 grep -Fq -- '-DVCPKG_TARGET_ARCHITECTURE=x64' "${TEST_ROOT}/calls.log" || fail 'MinGW target architecture missing'
 grep -Fq -- '-DREMOTE_BUILD_TESTS=ON' "${TEST_ROOT}/calls.log" || fail 'cross tests not enabled'
+grep -Fq -- '--target pladesk pladesk-updater pladesk-host-service pladesk-agent-host pladesk-session-host pladesk-install pladesk-uninstall' \
+    "${TEST_ROOT}/calls.log" || fail 'PlaDesk Windows targets missing'
 grep -Fq -- '-DQT_HOST_PATH=' "${TEST_ROOT}/calls.log" || fail 'Qt host path missing'
 grep -Fq -- '--host-triplet=x64-linux-dynamic-release' "${TEST_ROOT}/calls.log" || fail 'dynamic Qt host triplet missing'
 grep -Fq -- 'ctest --test-dir' "${TEST_ROOT}/calls.log" || fail 'CTest enumeration missing'

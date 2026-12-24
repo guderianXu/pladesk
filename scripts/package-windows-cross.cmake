@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.21)
 get_filename_component(project_root "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 file(READ "${project_root}/CMakeLists.txt" project_cmake)
-if(NOT project_cmake MATCHES "project\\(Remote VERSION ([0-9]+\\.[0-9]+\\.[0-9]+)")
-    message(FATAL_ERROR "Cannot determine Remote version from CMakeLists.txt")
+if(NOT project_cmake MATCHES "project\\(PlaDesk VERSION ([0-9]+\\.[0-9]+\\.[0-9]+)")
+    message(FATAL_ERROR "Cannot determine PlaDesk version from CMakeLists.txt")
 endif()
 set(package_version "${CMAKE_MATCH_1}")
 if(NOT DEFINED BUILD_DIR)
@@ -15,14 +15,14 @@ if(NOT DEFINED OUTPUT_DIR)
     set(OUTPUT_DIR "${BUILD_DIR}/package-runtime-${package_version}")
 endif()
 if(NOT DEFINED INSTALLER_OUTPUT)
-    set(INSTALLER_OUTPUT "${project_root}/dist/Remote-Setup-${package_version}.exe")
+    set(INSTALLER_OUTPUT "${project_root}/dist/PlaDesk-Setup-${package_version}.exe")
 endif()
-foreach(required "${BUILD_DIR}/remote.exe" "${BUILD_DIR}/remote-updater.exe"
-                 "${BUILD_DIR}/remote-host-service.exe"
-                 "${BUILD_DIR}/remote-agent-host.exe"
-                 "${BUILD_DIR}/remote-session-host.exe"
-                 "${BUILD_DIR}/remote-install.exe"
-                 "${BUILD_DIR}/remote-uninstall.exe"
+foreach(required "${BUILD_DIR}/pladesk.exe" "${BUILD_DIR}/pladesk-updater.exe"
+                 "${BUILD_DIR}/pladesk-host-service.exe"
+                 "${BUILD_DIR}/pladesk-agent-host.exe"
+                 "${BUILD_DIR}/pladesk-session-host.exe"
+                 "${BUILD_DIR}/pladesk-install.exe"
+                 "${BUILD_DIR}/pladesk-uninstall.exe"
                  "${BUILD_DIR}/CMakeCache.txt"
                  "${DEPS_DIR}/Qt6/plugins/platforms/qwindows.dll"
                  "${DEPS_DIR}/Qt6/plugins/imageformats/qjpeg.dll"
@@ -33,7 +33,7 @@ foreach(required "${BUILD_DIR}/remote.exe" "${BUILD_DIR}/remote-updater.exe"
                  "${project_root}/assets/icons/io.remote.rdp.ico"
                  "${BUILD_DIR}/remote-server.json"
                  "${BUILD_DIR}/personal-server-ca.pem"
-                 "${BUILD_DIR}/remote-release.json")
+                 "${BUILD_DIR}/pladesk-release.json")
     if(NOT EXISTS "${required}")
         message(FATAL_ERROR "Missing Windows runtime input: ${required}")
     endif()
@@ -42,8 +42,8 @@ if(EXISTS "${OUTPUT_DIR}" OR EXISTS "${INSTALLER_OUTPUT}")
     message(FATAL_ERROR "Refusing to overwrite an existing package staging/output path")
 endif()
 file(MAKE_DIRECTORY "${OUTPUT_DIR}")
-foreach(executable remote.exe remote-updater.exe remote-host-service.exe remote-agent-host.exe
-                   remote-session-host.exe remote-install.exe remote-uninstall.exe)
+foreach(executable pladesk.exe pladesk-updater.exe pladesk-host-service.exe pladesk-agent-host.exe
+                   pladesk-session-host.exe pladesk-install.exe pladesk-uninstall.exe)
     file(COPY "${BUILD_DIR}/${executable}" DESTINATION "${OUTPUT_DIR}")
 endforeach()
 file(GLOB runtime_dlls "${DEPS_DIR}/bin/*.dll")
@@ -52,7 +52,7 @@ file(COPY "${DEPS_DIR}/Qt6/plugins" "${DEPS_DIR}/Qt6/qml" DESTINATION "${OUTPUT_
 file(COPY "${project_root}/packaging/windows/qt.conf" DESTINATION "${OUTPUT_DIR}")
 file(COPY "${BUILD_DIR}/remote-server.json"
           "${BUILD_DIR}/personal-server-ca.pem"
-          "${BUILD_DIR}/remote-release.json"
+          "${BUILD_DIR}/pladesk-release.json"
      DESTINATION "${OUTPUT_DIR}")
 file(STRINGS "${BUILD_DIR}/CMakeCache.txt" compiler_cache_entry
     REGEX "^CMAKE_CXX_COMPILER:[^=]*=")
@@ -86,7 +86,7 @@ file(COPY "${project_root}/.deps/windows-gamepad/ViGEmBus-LICENSE"
     DESTINATION "${OUTPUT_DIR}/licenses/ViGEmBus")
 file(COPY "${project_root}/packaging/windows/install-host-service.ps1"
           "${project_root}/packaging/windows/uninstall-host-service.ps1"
-          "${project_root}/packaging/windows/verify-remote-capabilities.ps1"
+          "${project_root}/packaging/windows/verify-pladesk-capabilities.ps1"
      DESTINATION "${OUTPUT_DIR}")
 file(WRITE "${OUTPUT_DIR}/version.txt" "${package_version}\n")
 find_program(PYTHON_EXECUTABLE NAMES python3 python REQUIRED)
@@ -103,7 +103,7 @@ string(STRIP "${runtime_check_output}" runtime_check_output)
 message(STATUS "${runtime_check_output}")
 # The official ViGEmBus setup is a separately executed, production-signed
 # third-party installer. Its pinned archive is SHA-512-verified by the
-# bootstrap script; it is deliberately added after Remote's own PE closure
+# bootstrap script; it is deliberately added after PlaDesk's own PE closure
 # check because its delay-load table belongs to that independent installer.
 file(COPY
     "${project_root}/.deps/windows-gamepad/ViGEmBus_1.22.0_x64_x86_arm64.exe"
@@ -136,7 +136,7 @@ execute_process(
         "-DREMOTE_RUNTIME_DIR=${OUTPUT_DIR}"
         "-DREMOTE_OUTPUT=${INSTALLER_OUTPUT}"
         "-DREMOTE_ICON=${project_root}/assets/icons/io.remote.rdp.ico"
-        "${project_root}/packaging/windows/RemoteInstaller.nsi"
+        "${project_root}/packaging/windows/PlaDeskInstaller.nsi"
     RESULT_VARIABLE installer_result
     OUTPUT_VARIABLE installer_output
     ERROR_VARIABLE installer_error)
