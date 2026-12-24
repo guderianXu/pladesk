@@ -1,0 +1,184 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 21,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build-${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "REMOTE_BUILD_TESTS": "ON"
+      }
+    },
+    {
+      "name": "vcpkg",
+      "hidden": true,
+      "inherits": "base",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
+    },
+    {
+      "name": "linux-system",
+      "displayName": "Linux · system packages",
+      "description": "Use Qt, FreeRDP and QtKeychain installed by the Linux package manager.",
+      "inherits": "base",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      }
+    },
+    {
+      "name": "linux-h264",
+      "displayName": "Linux · project H.264 FreeRDP",
+      "description": "Use system Qt with the project-local FFmpeg H.264 FreeRDP build.",
+      "inherits": "linux-system",
+      "cacheVariables": {
+        "REMOTE_FREERDP_ROOT": "${sourceDir}/.deps/freerdp-3.30.0-h264"
+      }
+    },
+    {
+      "name": "windows-cross",
+      "displayName": "Windows x64 · Linux MinGW cross-build",
+      "inherits": "base",
+      "toolchainFile": "${sourceDir}/.deps/vcpkg/scripts/buildsystems/vcpkg.cmake",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "REMOTE_BUILD_TESTS": "OFF",
+        "VCPKG_TARGET_TRIPLET": "x64-mingw-dynamic-release",
+        "VCPKG_HOST_TRIPLET": "x64-linux-release",
+        "VCPKG_TARGET_ARCHITECTURE": "x64",
+        "VCPKG_INSTALLED_DIR": "${sourceDir}/.deps/windows-x64",
+        "VCPKG_CHAINLOAD_TOOLCHAIN_FILE": "${sourceDir}/.deps/vcpkg/scripts/toolchains/mingw.cmake",
+        "QT_HOST_PATH": "${sourceDir}/.deps/windows-x64/x64-linux-release"
+      }
+    },
+    {
+      "name": "windows-vcpkg",
+      "displayName": "Windows · vcpkg",
+      "description": "Use the pinned vcpkg manifest with the default Windows triplet.",
+      "inherits": "vcpkg",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
+    },
+    {
+      "name": "macos-vcpkg",
+      "displayName": "macOS · vcpkg",
+      "description": "Use the pinned vcpkg manifest with the native macOS triplet.",
+      "inherits": "vcpkg",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      }
+    },
+    {
+      "name": "android-arm64",
+      "displayName": "Android · arm64-v8a",
+      "description": "Build the Qt Quick Android application using Qt for Android and prebuilt Android FreeRDP/QtKeychain dependencies.",
+      "inherits": "base",
+      "toolchainFile": "$env{QT_ANDROID_ROOT}/lib/cmake/Qt6/qt.toolchain.cmake",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "REMOTE_BUILD_TESTS": "OFF",
+        "QT_HOST_PATH": "$env{QT_HOST_PATH}",
+        "ANDROID_SDK_ROOT": "$env{ANDROID_SDK_ROOT}",
+        "CMAKE_ANDROID_NDK": "$env{ANDROID_NDK_ROOT}",
+        "ANDROID_ABI": "arm64-v8a",
+        "ANDROID_PLATFORM": "android-28",
+        "CMAKE_PREFIX_PATH": "$env{REMOTE_ANDROID_DEPS_ROOT}",
+        "REMOTE_FREERDP_ROOT": "$env{REMOTE_ANDROID_DEPS_ROOT}"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "linux-system",
+      "configurePreset": "linux-system"
+    },
+    {
+      "name": "linux-h264",
+      "configurePreset": "linux-h264"
+    },
+    {
+      "name": "windows-vcpkg",
+      "configurePreset": "windows-vcpkg",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
+    },
+    {
+      "name": "macos-vcpkg",
+      "configurePreset": "macos-vcpkg",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      }
+    },
+    {
+      "name": "android-arm64",
+      "configurePreset": "android-arm64"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "linux-system",
+      "configurePreset": "linux-system",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-h264",
+      "configurePreset": "linux-h264",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "windows-vcpkg",
+      "configurePreset": "windows-vcpkg",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      },
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "macos-vcpkg",
+      "configurePreset": "macos-vcpkg",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Darwin"
+      },
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}

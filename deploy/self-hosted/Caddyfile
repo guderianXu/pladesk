@@ -1,0 +1,15 @@
+{
+    admin off
+}
+
+https://{$REMOTE_PUBLIC_HOST} {
+    tls internal
+    encode zstd gzip
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        -Server
+    }
+    reverse_proxy remote-server:8080
+}

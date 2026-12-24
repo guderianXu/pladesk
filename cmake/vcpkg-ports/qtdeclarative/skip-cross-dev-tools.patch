@@ -1,0 +1,16 @@
+--- a/tools/CMakeLists.txt
++++ b/tools/CMakeLists.txt
+@@ -36,11 +36,11 @@
+     if(QT_FEATURE_qml_preview)
+         add_subdirectory(qmlpreview)
+     endif()
+-    if(QT_BUILD_SHARED_LIBS AND TARGET Qt::Quick)
++    if(QT_BUILD_SHARED_LIBS AND TARGET Qt::Quick AND NOT CMAKE_CROSSCOMPILING)
+         add_subdirectory(qmlscene)
+         add_subdirectory(qmltime)
+     endif()
+-    if(QT_BUILD_SHARED_LIBS
++    if(QT_BUILD_SHARED_LIBS AND NOT CMAKE_CROSSCOMPILING
+         AND QT_FEATURE_process
+         AND QT_FEATURE_regularexpression
+         AND TARGET Qt::Quick)

@@ -1,0 +1,69 @@
+; Remote Indirect Display Driver - production catalog must be publisher-signed.
+
+[Version]
+PnpLockDown=1
+Signature="$Windows NT$"
+ClassGUID={4D36E968-E325-11CE-BFC1-08002BE10318}
+Class=Display
+ClassVer=2.0
+Provider=%ManufacturerName%
+CatalogFile=RemoteIddDriver.cat
+DriverVer=09/21/2026,0.8.1.0
+
+[Manufacturer]
+%ManufacturerName%=Remote,NTamd64.10.0...19041
+
+[Remote.NTamd64.10.0...19041]
+%DeviceName%=RemoteIdd_Install,Root\RemoteVirtualDisplay
+%DeviceName%=RemoteIdd_Install,RemoteVirtualDisplay
+
+[SourceDisksFiles]
+RemoteIddDriver.dll=1
+
+[SourceDisksNames]
+1=%DiskName%
+
+[RemoteIdd_Install.NT]
+Include=WUDFRD.inf
+Needs=WUDFRD.NT
+CopyFiles=RemoteIdd_Copy
+
+[RemoteIdd_Install.NT.hw]
+Include=WUDFRD.inf
+Needs=WUDFRD.NT.HW
+AddReg=RemoteIdd_Hardware
+
+[RemoteIdd_Hardware]
+HKR,,"UpperFilters",%REG_MULTI_SZ%,"IndirectKmd"
+; RMVD exposes only bounded query and validated set-mode IOCTLs. LocalSystem and
+; administrators retain full control; the logged-in interactive Agent may read
+; capabilities and select from the driver's fixed mode table.
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;IU)"
+HKR,"WUDF","DeviceGroupId",%REG_SZ%,"RemoteIdd-9F7DE716-748A-4DF7-8A11-3A5DE2A98475"
+
+[RemoteIdd_Install.NT.Services]
+Include=WUDFRD.inf
+Needs=WUDFRD.NT.Services
+
+[RemoteIdd_Install.NT.Wdf]
+UmdfService=RemoteIddDriver,RemoteIdd_Service
+UmdfServiceOrder=RemoteIddDriver
+UmdfKernelModeClientPolicy=AllowKernelModeClients
+
+[RemoteIdd_Service]
+UmdfLibraryVersion=$UMDFVERSION$
+ServiceBinary=%12%\UMDF\RemoteIddDriver.dll
+UmdfExtensions=IddCx0104
+
+[DestinationDirs]
+RemoteIdd_Copy=12,UMDF
+
+[RemoteIdd_Copy]
+RemoteIddDriver.dll
+
+[Strings]
+ManufacturerName="Remote"
+DiskName="Remote Indirect Display Driver"
+DeviceName="Remote Virtual Display"
+REG_MULTI_SZ=0x00010000
+REG_SZ=0x00000000

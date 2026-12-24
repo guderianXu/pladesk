@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "product": "Remote",
+  "version": "@PROJECT_VERSION@",
+  "versionCode": @REMOTE_VERSION_CODE@,
+  "channel": "@REMOTE_RELEASE_CHANNEL@",
+  "windowsRuntimeAbi": "@REMOTE_WINDOWS_RUNTIME_ABI@",
+  "agentProtocol": 1,
+  "artifacts": {
+    "windows": "Remote-Setup-@PROJECT_VERSION@.exe",
+    "ubuntu": "remote-rdp_@PROJECT_VERSION@_amd64.deb",
+    "android": "Remote-Android-@PROJECT_VERSION@-arm64-debug.apk"
+  },
+  "retention": {
+    "keepCurrent": true,
+    "keepPrevious": 1
+  }
+}

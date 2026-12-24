@@ -1,0 +1,63 @@
+name: remote-self-hosted
+
+services:
+  remote-server:
+    build:
+      context: ../..
+      dockerfile: deploy/self-hosted/Dockerfile
+    image: remote-self-hosted-server:0.1.0
+    restart: unless-stopped
+    environment:
+      REMOTE_SERVER_BIND: 0.0.0.0
+      REMOTE_SERVER_PORT: 8080
+      REMOTE_SERVER_DATA_DIR: /var/lib/remote-server
+      REMOTE_SERVER_WORKERS: ${REMOTE_SERVER_WORKERS:-2}
+      REMOTE_TURN_PUBLIC_HOST: ${REMOTE_TURN_PUBLIC_HOST:?Set REMOTE_TURN_PUBLIC_HOST in .env}
+      REMOTE_TURN_PORT: 3478
+      REMOTE_TURN_SECRET_FILE: /run/secrets/turn-rest-secret
+    volumes:
+      - ${REMOTE_DATA_ROOT:-/var/lib/remote-server}/app:/var/lib/remote-server
+      - ${REMOTE_DATA_ROOT:-/var/lib/remote-server}/turn/secret:/run/secrets/turn-rest-secret:ro
+    expose:
+      - "8080"
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  turn:
+    build:
+      context: ../..
+      dockerfile: deploy/self-hosted/coturn.Dockerfile
+    image: remote-self-hosted-turn:0.1.0
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ${REMOTE_DATA_ROOT:-/var/lib/remote-server}/turn/turnserver.conf:/etc/coturn/turnserver.conf:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=8m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  gateway:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    depends_on:
+      - remote-server
+      - turn
+    environment:
+      REMOTE_PUBLIC_HOST: ${REMOTE_PUBLIC_HOST:?Set REMOTE_PUBLIC_HOST in .env}
+    ports:
+      - "${REMOTE_HTTPS_PORT:-443}:443/tcp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${REMOTE_DATA_ROOT:-/var/lib/remote-server}/caddy-data:/data
+      - ${REMOTE_DATA_ROOT:-/var/lib/remote-server}/caddy-config:/config
+    security_opt:
+      - no-new-privileges:true

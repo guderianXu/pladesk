@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Remote
+Name[zh_CN]=Remote 远程桌面
+Comment=Connect to Windows and Ubuntu remote desktops
+Comment[zh_CN]=连接 Windows 和 Ubuntu 远程桌面
+Exec=remote
+TryExec=remote
+Icon=io.remote.rdp
+Terminal=false
+StartupNotify=true
+StartupWMClass=Remote
+Categories=Network;RemoteAccess;
+Keywords=RDP;Remote Desktop;远程桌面;远控;

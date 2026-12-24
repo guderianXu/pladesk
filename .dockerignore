@@ -1,0 +1,12 @@
+.deps/
+.git/
+.github/
+build*/
+android-build*/
+*.apk
+*.AppImage
+*.tar.gz
+remote-server-*-ca-*.crt
+task_plan.md
+findings.md
+progress.md

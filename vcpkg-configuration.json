@@ -1,0 +1,8 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg-configuration.schema.json",
+  "overlay-ports": ["cmake/vcpkg-ports"],
+  "default-registry": {
+    "kind": "builtin",
+    "baseline": "e55144c5a465b53bc71bd0b59111ea0b8bb039a5"
+  }
+}

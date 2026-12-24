@@ -1,0 +1,114 @@
+syntax = "proto3";
+
+package remote.agent.v1;
+
+// The account password is deliberately absent. HTTPS authentication returns a
+// short-lived session token; device and media channels authenticate with
+// independently generated device keys.
+message DeviceIdentity {
+  string device_id = 1;
+  bytes ed25519_public_key = 2;
+  string display_name = 3;
+  string platform = 4;
+  uint32 protocol_version = 5;
+}
+
+message DeviceCapabilities {
+  bool screen_capture = 1;
+  bool audio_playback = 2;
+  bool audio_capture = 3;
+  bool clipboard = 4;
+  bool file_transfer = 5;
+  bool native_gamepad = 6;
+  uint32 monitor_count = 7;
+}
+
+message DevicePresence {
+  DeviceIdentity identity = 1;
+  DeviceCapabilities capabilities = 2;
+  uint64 last_seen_unix_seconds = 3;
+  bool online = 4;
+}
+
+message DeviceEnrollmentRequest {
+  bytes ed25519_public_key = 1;
+  string display_name = 2;
+  string platform = 3;
+  uint32 protocol_version = 4;
+  DeviceCapabilities capabilities = 5;
+}
+
+// device_credential is returned once and must be stored in an OS credential
+// store. The server persists only its SHA-256 digest.
+message DeviceEnrollmentResult {
+  DevicePresence device = 1;
+  bytes device_credential = 2;
+}
+
+message SessionCandidate {
+  uint64 sequence = 1;
+  string sender_device_id = 2;
+  string value = 3;
+  string mid = 4;
+}
+
+message SessionOffer {
+  string session_id = 1;
+  string controller_device_id = 2;
+  string controlled_device_id = 3;
+  bytes ephemeral_public_key = 4;
+  repeated SessionCandidate candidate = 5;
+  uint64 expires_at_unix_seconds = 6;
+  bytes nonce = 7;
+  bytes ed25519_signature = 8;
+  string transport_type = 9;
+  string transport_description = 10;
+}
+
+message SessionAnswer {
+  string session_id = 1;
+  bool accepted = 2;
+  bytes ephemeral_public_key = 3;
+  repeated SessionCandidate candidate = 4;
+  string rejection_reason = 5;
+  bytes ed25519_signature = 6;
+  string transport_type = 7;
+  string transport_description = 8;
+}
+
+enum AgentPacketChannel {
+  AGENT_PACKET_CHANNEL_UNSPECIFIED = 0;
+  AGENT_PACKET_CHANNEL_CONTROL = 1;
+  AGENT_PACKET_CHANNEL_VIDEO = 2;
+}
+
+message IceServer {
+  repeated string url = 1;
+  string username = 2;
+  string credential = 3;
+}
+
+message IceConfiguration {
+  repeated IceServer server = 1;
+  uint64 expires_at_unix_seconds = 2;
+  uint32 ttl_seconds = 3;
+}
+
+message GamepadState {
+  uint32 slot = 1;
+  uint64 sequence = 2;
+  uint64 buttons = 3;
+  sint32 left_x = 4;
+  sint32 left_y = 5;
+  sint32 right_x = 6;
+  sint32 right_y = 7;
+  uint32 left_trigger = 8;
+  uint32 right_trigger = 9;
+}
+
+message GamepadFeedback {
+  uint32 slot = 1;
+  uint32 low_frequency_motor = 2;
+  uint32 high_frequency_motor = 3;
+  uint32 duration_ms = 4;
+}

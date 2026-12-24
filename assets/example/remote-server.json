@@ -1,0 +1,6 @@
+{
+    "schemaVersion": 2,
+    "origin": "https://remote.example",
+    "caFile": "personal-server-ca.pem",
+    "updateSigningPublicKey": "b9b80f65f245a0ddd347784f080fbf7508f61b61ce44f06bb30ad9a4d3fbc1fd"
+}

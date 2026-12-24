@@ -1,0 +1,17 @@
+diff --git a/winpr/libwinpr/thread/tls.c b/winpr/libwinpr/thread/tls.c
+index a7ba56a06..5e6ed6c91 100644
+--- a/winpr/libwinpr/thread/tls.c
++++ b/winpr/libwinpr/thread/tls.c
+@@ -42,7 +42,11 @@ DWORD TlsAlloc(void)
+ 		return TLS_OUT_OF_INDEXES;
+ 	if (key > UINT32_MAX)
+ 		return TLS_OUT_OF_INDEXES;
+-	return WINPR_ASSERTING_INT_CAST(DWORD, key);
++	/* pthread_key_t is an opaque handle and may be negative on Android's
++	 * bionic. Preserve its bits here; TlsGetValue/TlsSetValue/TlsFree cast the
++	 * DWORD back to pthread_key_t. A signedness assertion is invalid for this
++	 * round trip and aborts affected Android 16 devices. */
++	return (DWORD)key;
+ }
+ 
+ LPVOID TlsGetValue(DWORD dwTlsIndex)

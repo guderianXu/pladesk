@@ -1,0 +1,40 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "remote-rdp-client",
+  "version-semver": "0.8.15",
+  "description": "A minimal cross-platform Qt and FreeRDP client for desktop and Android",
+  "dependencies": [
+    {
+      "name": "libdatachannel",
+      "default-features": false,
+      "features": [
+        "srtp"
+      ]
+    },
+    {
+      "name": "qtbase",
+      "default-features": false,
+      "features": [
+        "gui",
+        "jpeg",
+        "network",
+        "opengl",
+        "openssl",
+        "png",
+        "testlib",
+        "thread"
+      ]
+    },
+    "qtdeclarative",
+    "qtkeychain-qt6",
+    "openssl",
+    {
+      "name": "freerdp",
+      "default-features": false,
+      "features": [
+        "client",
+        "ffmpeg"
+      ]
+    }
+  ]
+}
