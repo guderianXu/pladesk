@@ -169,6 +169,17 @@ if(Qt6_VERSION VERSION_GREATER_EQUAL 6.8)
     # the same component lookup rules as Linux and Android.
     qt_policy(SET QTP0004 NEW)
 endif()
+option(REMOTE_PLANUX_DESKTOP "Use the native Planux RDP desktop shell" OFF)
+if(REMOTE_PLANUX_DESKTOP)
+    if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NOT EXISTS "${PLANUX_QT_COMMON_DIR}/CMakeLists.txt")
+        message(FATAL_ERROR "Planux desktop requires Linux and PLANUX_QT_COMMON_DIR")
+    endif()
+    find_package(Qt6GuiPrivate REQUIRED)
+    set(REMOTE_APP_MAIN src/planux-main.cpp)
+else()
+    set(REMOTE_APP_MAIN src/main.cpp)
+endif()
+
 include(cmake/PasswordManager.cmake)
 if(REMOTE_FREERDP_ROOT)
     find_package(WinPR 3 REQUIRED NO_DEFAULT_PATH PATHS
@@ -357,17 +368,6 @@ set(REMOTE_AGENT_MEDIA_SOURCES
     src/agent/AgentMediaCodec.cpp src/agent/AgentMediaCodec.h
     src/agent/AgentRemoteRuntime.cpp src/agent/AgentRemoteRuntime.h
 )
-
-option(REMOTE_PLANUX_DESKTOP "Use the native Planux RDP desktop shell" OFF)
-if(REMOTE_PLANUX_DESKTOP)
-    if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NOT EXISTS "${PLANUX_QT_COMMON_DIR}/CMakeLists.txt")
-        message(FATAL_ERROR "Planux desktop requires Linux and PLANUX_QT_COMMON_DIR")
-    endif()
-    find_package(Qt6GuiPrivate REQUIRED)
-    set(REMOTE_APP_MAIN src/planux-main.cpp)
-else()
-    set(REMOTE_APP_MAIN src/main.cpp)
-endif()
 
 set(REMOTE_APP_SOURCES
     ${REMOTE_APP_MAIN}

@@ -149,11 +149,13 @@ void SystemCredentialStore::read(const QString &profileId,
                     QStringLiteral("凭据身份绑定无效。"));
         return;
     }
+#ifndef REMOTE_PLANUX_KEYCHAIN
     if (!isAvailable()) {
         postFailure(this, emitResult, profileId, operationId, CredentialStatus::Unavailable,
                     defaultDetail(CredentialStatus::Unavailable));
         return;
     }
+#endif
 
     passwords::submit(this, passwords::Operation::Read, kCredentialService, profileId, {},
                       [this, profileId, identityBinding, operationId](passwords::Result reply) {
@@ -192,11 +194,13 @@ void SystemCredentialStore::write(const QString &profileId,
                     QStringLiteral("凭据过大，无法保存到系统凭据库。"));
         return;
     }
+#ifndef REMOTE_PLANUX_KEYCHAIN
     if (!isAvailable()) {
         postFailure(this, emitResult, profileId, operationId, CredentialStatus::Unavailable,
                     defaultDetail(CredentialStatus::Unavailable));
         return;
     }
+#endif
 
     passwords::submit(this, passwords::Operation::Write, kCredentialService, profileId, std::move(payload),
                       [this, profileId, operationId](passwords::Result reply) {
@@ -218,11 +222,13 @@ void SystemCredentialStore::remove(const QString &profileId, quint64 operationId
                     QStringLiteral("凭据配置标识无效。"));
         return;
     }
+#ifndef REMOTE_PLANUX_KEYCHAIN
     if (!isAvailable()) {
         postFailure(this, emitResult, profileId, operationId, CredentialStatus::Unavailable,
                     defaultDetail(CredentialStatus::Unavailable));
         return;
     }
+#endif
 
     passwords::submit(this, passwords::Operation::Remove, kCredentialService, profileId, {},
                       [this, profileId, operationId](passwords::Result reply) {

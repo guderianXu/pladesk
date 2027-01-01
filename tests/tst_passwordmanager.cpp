@@ -43,7 +43,7 @@ private slots:
         for (const auto &args : writes)
             QCOMPARE(args[2].value<CredentialResult>().status, CredentialStatus::BackendError);
     }
-#ifdef REMOTE_TEST_MEMORY_STORE
+#if defined(REMOTE_TEST_MEMORY_STORE) || defined(REMOTE_PLANUX_KEYCHAIN)
     void identityBindingAndRemoval()
     {
         SystemCredentialStore store;
@@ -69,6 +69,25 @@ private slots:
         QTRY_COMPARE(reads.size(), 3);
         QCOMPARE(reads.last()[2].value<CredentialResult>().status, CredentialStatus::NotFound);
     }
+#ifdef REMOTE_PLANUX_KEYCHAIN
+    void persist()
+    {
+        SystemCredentialStore store;
+        QSignalSpy writes(&store, &CredentialStore::writeFinished);
+        store.write(id, binding, QStringLiteral("first-fixture"), 1);
+        store.write(id, binding, QStringLiteral("updated-fixture"), 2);
+        QTRY_COMPARE(writes.size(), 2);
+        for (const auto &args : writes) QVERIFY(args[2].value<CredentialResult>().ok());
+    }
+    void restored()
+    {
+        SystemCredentialStore store;
+        QSignalSpy reads(&store, &CredentialStore::readFinished);
+        store.read(id, binding, 1);
+        QTRY_COMPARE(reads.size(), 1);
+        QVERIFY(reads.first()[2].value<CredentialResult>().secret == QStringLiteral("updated-fixture"));
+    }
+#endif
     void agentBinaryPayload()
     {
         agent::AgentIdentityVault vault;
@@ -83,7 +102,8 @@ private slots:
         QCOMPARE(result.enrollment.identityPrivateKey, entry.identityPrivateKey);
         QCOMPARE(result.enrollment.deviceToken, entry.deviceToken);
     }
-#else
+#endif
+#ifndef REMOTE_TEST_MEMORY_STORE
     void unavailableSession()
     {
         QVERIFY(!passwords::isAvailable());

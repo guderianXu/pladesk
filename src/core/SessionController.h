@@ -35,7 +35,8 @@ class SessionController : public QObject {
     Q_PROPERTY(bool sessionVisible READ sessionVisible NOTIFY stateChanged)
     Q_PROPERTY(bool keyboardCaptured READ keyboardCaptured WRITE setKeyboardCaptured NOTIFY keyboardCapturedChanged)
     Q_PROPERTY(bool credentialBusy READ credentialBusy NOTIFY credentialBusyChanged)
-    Q_PROPERTY(bool credentialStoreAvailable READ credentialStoreAvailable CONSTANT)
+    Q_PROPERTY(bool credentialStoreAvailable READ credentialStoreAvailable NOTIFY credentialStoreAvailableChanged)
+    Q_PROPERTY(bool nativeKeychain READ nativeKeychain CONSTANT)
     Q_PROPERTY(QAbstractItemModel *profiles READ profiles CONSTANT)
     Q_PROPERTY(int profileCount READ profileCount NOTIFY profileCountChanged)
     Q_PROPERTY(int remoteWidth READ remoteWidth NOTIFY resizeStateChanged)
@@ -73,7 +74,9 @@ public:
     }
     [[nodiscard]] bool keyboardCaptured() const { return m_keyboardCaptured; }
     [[nodiscard]] bool credentialBusy() const { return m_credentialBusy; }
-    [[nodiscard]] bool credentialStoreAvailable() const { return m_credentials.isAvailable(); }
+    [[nodiscard]] bool credentialStoreAvailable() const { return m_storeAvailable; }
+    bool nativeKeychain() const;
+    Q_INVOKABLE void openKeychain();
     [[nodiscard]] QAbstractItemModel *profiles() { return &m_profiles; }
     [[nodiscard]] int profileCount() const { return m_profiles.count(); }
     [[nodiscard]] int remoteWidth() const { return m_remoteWidth; }
@@ -109,10 +112,12 @@ signals:
     void stateChanged();
     void errorMessageChanged();
     void storageMessageChanged();
+    void passwordSaveFailed();
     void activeHostChanged();
     void frameReady(const QImage &frame);
     void keyboardCapturedChanged();
     void credentialBusyChanged();
+    void credentialStoreAvailableChanged();
     void profileCountChanged();
     void resizeStateChanged();
     void networkMessageChanged();
@@ -164,6 +169,8 @@ private:
     CertificateTrustStore m_certificateTrust;
     ConnectionProfileModel m_profiles;
     SystemCredentialStore m_credentials;
+    // Keep the CONSTANT checkbox promise stable, even if a service appears later.
+    bool m_storeAvailable = false;
     FreeRdpBackend m_backend;
     FramePacer m_framePacer;
     QTimer m_framePacerTimer;

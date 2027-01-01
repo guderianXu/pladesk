@@ -7,6 +7,11 @@
 
 #if defined(REMOTE_HAS_WAYLAND_SHORTCUT_INHIBIT)
 #include <QtGui/qpa/qplatformnativeinterface.h>
+#if QT_VERSION >= QT_VERSION_CHECK(6, 12, 0) && defined(QT_FEATURE_wayland) && QT_FEATURE_wayland == 1
+#include <QtGui/qguiapplication_platform.h>
+#include <QtGui/qpa/qplatformwindow_p.h>
+#define REMOTE_NATIVE_WAYLAND_INTERFACES 1
+#endif
 
 #include <wayland-client-core.h>
 #include <wayland-client-protocol.h>
@@ -44,6 +49,12 @@ public:
         if (!window || !ensureManager(error))
             return false;
 
+#if defined(REMOTE_NATIVE_WAYLAND_INTERFACES)
+        auto *app = qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>();
+        auto *platformWindow = window->nativeInterface<QNativeInterface::Private::QWaylandWindow>();
+        auto *seat = app ? app->seat() : nullptr;
+        auto *surface = platformWindow ? platformWindow->surface() : nullptr;
+#else
         auto *native = QGuiApplication::platformNativeInterface();
         auto *seat = static_cast<wl_seat *>(
             native->nativeResourceForIntegration(QByteArrayLiteral("wl_seat")));
@@ -51,6 +62,7 @@ public:
         // obtained its native Wayland object before the protocol request.
         auto *surface = static_cast<wl_surface *>(
             native->nativeResourceForWindow(QByteArrayLiteral("surface"), window));
+#endif
         if (!seat || !surface) {
             if (error)
                 *error = KeyboardCapture::tr(
@@ -99,11 +111,16 @@ private:
         if (m_manager)
             return true;
 
+#if defined(REMOTE_NATIVE_WAYLAND_INTERFACES)
+        auto *app = qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>();
+        m_display = app ? app->display() : nullptr;
+#else
         auto *native = QGuiApplication::platformNativeInterface();
         m_display = native ? static_cast<wl_display *>(
                                  native->nativeResourceForIntegration(
                                      QByteArrayLiteral("wl_display")))
                            : nullptr;
+#endif
         if (!m_display) {
             if (error)
                 *error = KeyboardCapture::tr(

@@ -4,6 +4,12 @@
 #include "core/ConnectionRequest.h"
 #include "core/RemoteDisplaySizing.h"
 
+#ifdef REMOTE_PLANUX_KEYCHAIN
+#include "security/PasswordManager.h"
+#include <QFutureWatcher>
+#include <QProcess>
+#include <QtConcurrentRun>
+#endif
 #include <QClipboard>
 #include <QCoreApplication>
 #include <QGuiApplication>
@@ -36,11 +42,49 @@ QClipboard *applicationClipboard()
 
 } // namespace
 
+bool SessionController::nativeKeychain() const
+{
+#ifdef REMOTE_PLANUX_KEYCHAIN
+    return true;
+#else
+    return false;
+#endif
+}
+
+void SessionController::openKeychain()
+{
+#ifdef REMOTE_PLANUX_KEYCHAIN
+    if (!m_storeAvailable && !QProcess::startDetached(QStringLiteral("/usr/bin/planux-keychain"),
+                                                    {QStringLiteral("open")}))
+        setStorageMessage(QStringLiteral("无法启动 Planux 钥匙串，请检查系统安装。"));
+#endif
+}
+
 SessionController::SessionController(QObject *parent)
     : QObject(parent)
     , m_certificateTrust(&m_settings)
     , m_profiles(&m_settings)
 {
+#ifdef REMOTE_PLANUX_KEYCHAIN
+    // A lock, expiry or unlock may happen while the form remains open. Probes
+    // never renew the service deadline or block the GUI thread.
+    auto *probe = new QFutureWatcher<bool>(this);
+    auto *timer = new QTimer(this);
+    connect(probe, &QFutureWatcher<bool>::finished, this, [this, probe] {
+        const bool available = probe->result();
+        if (m_storeAvailable == available) return;
+        m_storeAvailable = available;
+        emit credentialStoreAvailableChanged();
+    });
+    auto refresh = [probe] {
+        if (!probe->isRunning()) probe->setFuture(QtConcurrent::run(passwords::isAvailable));
+    };
+    connect(timer, &QTimer::timeout, this, refresh);
+    timer->start(1500);
+    refresh();
+#else
+    m_storeAvailable = m_credentials.isAvailable();
+#endif
     m_compatibilityScaling = qEnvironmentVariableIntValue(
         "REMOTE_SERVER_DPI_SCALING") != 1;
 
@@ -311,8 +355,10 @@ SessionController::SessionController(QObject *parent)
                 refreshCredentialBusy();
 
                 if (!result.ok()) {
-                    if (result.status == CredentialStatus::NotFound)
+                    if (result.status == CredentialStatus::NotFound) {
                         m_profiles.setHasStoredPassword(profileId, false);
+                        emit profileCredentialStateChanged(profileId, false);
+                    }
                     clearSecret(result.secret);
                     clearPendingConnection();
                     setActiveHost({});
@@ -348,11 +394,12 @@ SessionController::SessionController(QObject *parent)
                         emit profileCredentialStateChanged(profileId, true);
                         setStorageMessage(QStringLiteral("连接与密码已保存到系统凭据库"));
                     } else {
-                        m_profiles.setHasStoredPassword(profileId, false);
-                        emit profileCredentialStateChanged(profileId, false);
+                        // A failed overwrite does not remove the old entry. Keep its
+                        // deletion handle until the service confirms absence.
                         setStorageMessage(QStringLiteral("连接信息已保存，但%1")
                                               .arg(credentialFailureMessage(
                                                   result, QStringLiteral("保存密码"))));
+                        emit passwordSaveFailed();
                     }
                 }
 
@@ -371,10 +418,12 @@ SessionController::SessionController(QObject *parent)
                     return;
                 }
                 m_pendingCredentialRemovals.remove(operationId);
+                m_profilesAwaitingCredentialRemoval.remove(profileId);
                 if (result.ok() || result.status == CredentialStatus::NotFound) {
+                    if (m_profiles.removeProfile(profileId)) emit profileRemoved(profileId);
                     setStorageMessage(QStringLiteral("已删除连接及其系统凭据"));
                 } else {
-                    setStorageMessage(QStringLiteral("连接信息已删除，但%1")
+                    setStorageMessage(QStringLiteral("连接已保留，请解锁凭据库后重试。%1")
                                           .arg(credentialFailureMessage(
                                               result, QStringLiteral("删除系统凭据"))));
                 }
@@ -476,7 +525,7 @@ void SessionController::connectToHost(const QString &host, int port, const QStri
     }
 
     const bool inputPasswordProvided = !request.password.isEmpty();
-    if (inputPasswordProvided && rememberConnection)
+    if (inputPasswordProvided && rememberConnection && credentialStoreAvailable())
         m_passwordToSave = request.password;
 
     if (!inputPasswordProvided && selectedIdentityMatches
@@ -564,7 +613,9 @@ void SessionController::finishSuccessfulConnection()
             refreshCredentialBusy();
         }
     } else if (!savedProfileId.isEmpty()) {
-        setStorageMessage(QStringLiteral("连接信息已保存；没有新的密码需要写入"));
+        setStorageMessage(credentialStoreAvailable()
+                              ? QStringLiteral("连接信息已保存；没有新的密码需要写入")
+                              : QStringLiteral("凭据库不可用，仅保存了连接信息，未保存新密码"));
     }
 
     clearPendingConnection();
@@ -776,12 +827,11 @@ void SessionController::removeProfile(const QString &profileId)
         clearSecret(m_passwordToSave);
     }
 
-    if (!m_profiles.removeProfile(profileId))
-        return;
-    emit profileRemoved(profileId);
-
+    if (m_profilesAwaitingCredentialRemoval.contains(profileId)) return;
     if (hasPendingCredentialWrite(profileId)) {
         m_profilesAwaitingCredentialRemoval.insert(profileId);
+    } else if (!profile->hasStoredPassword && !credentialStoreAvailable()) {
+        if (m_profiles.removeProfile(profileId)) emit profileRemoved(profileId);
     } else {
         startCredentialRemoval(profileId);
     }

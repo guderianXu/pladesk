@@ -1184,6 +1184,8 @@ void FreeRdpBackend::sendKey(int qtKey, bool pressed, bool autoRepeat,
 {
     if (!m_acceptingInput.load() || m_inputAttemptId.load() != attemptId)
         return;
+    if (qtKey == Qt::Key_CapsLock && autoRepeat)
+        return;
     InputEvent event;
     event.kind = InputKind::Key;
     event.qtKey = qtKey;
@@ -1222,7 +1224,8 @@ bool FreeRdpBackend::activateInputSession(rdpInput *input, const quint64 attempt
 {
     if (m_stopRequested.load())
         return false;
-    const bool focusRestored = restoreRdpInputFocusWith(input, 0, m_focusInSender);
+    m_toggleStates = 0;
+    const bool focusRestored = restoreRdpInputFocusWith(input, m_toggleStates, m_focusInSender);
     std::lock_guard lock(m_inputMutex);
     if (m_stopRequested.load())
         return false;
@@ -1612,7 +1615,7 @@ void FreeRdpBackend::processInput(rdpContext *context)
             continue;
         }
         if (event.kind == InputKind::Focus) {
-            if (!restoreRdpInputFocusWith(context->input, 0, m_focusInSender))
+            if (!restoreRdpInputFocusWith(context->input, m_toggleStates, m_focusInSender))
                 qCWarning(rdpPerformanceLog) << "Failed to synchronize RDP input focus";
             continue;
         }
@@ -1637,8 +1640,10 @@ void FreeRdpBackend::processInput(rdpContext *context)
 
         const quint32 scanCode = scanCodeForQtKey(event.qtKey);
         if (scanCode != RDP_SCANCODE_UNKNOWN) {
-            freerdp_input_send_keyboard_event_ex(context->input, event.pressed, event.autoRepeat,
-                                                 scanCode);
+            const bool sent = freerdp_input_send_keyboard_event_ex(
+                context->input, event.pressed, event.autoRepeat, scanCode);
+            if (sent && scanCode == RDP_SCANCODE_CAPSLOCK && event.pressed)
+                m_toggleStates ^= KBD_SYNC_CAPS_LOCK;
         } else if (event.pressed && !event.text.isEmpty()) {
             for (const QChar character : event.text) {
                 freerdp_input_send_unicode_keyboard_event(context->input, KBD_FLAGS_DOWN,
@@ -2021,6 +2026,7 @@ quint32 FreeRdpBackend::scanCodeForQtKey(int key)
     }
 
     switch (key) {
+    case Qt::Key_CapsLock: return RDP_SCANCODE_CAPSLOCK;
     case Qt::Key_Escape: return RDP_SCANCODE_ESCAPE;
     case Qt::Key_Tab: return RDP_SCANCODE_TAB;
     case Qt::Key_Backspace: return RDP_SCANCODE_BACKSPACE;

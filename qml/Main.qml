@@ -720,6 +720,9 @@ ApplicationWindow {
             if (id === window.selectedProfileId)
                 window.clearSelectedProfile()
         }
+        function onPasswordSaveFailed() {
+            passwordWarning.restart()
+        }
         function onProfileSaved(id, hasStoredPassword) {
             window.selectedProfileId = id
             window.selectedProfileHasStoredPassword = hasStoredPassword
@@ -912,18 +915,33 @@ ApplicationWindow {
                                 }
                             }
 
-                            LabeledField {
-                                id: passwordField
+                            RowLayout {
                                 Layout.fillWidth: true
-                                dense: window.compactConnectionLayout
-                                label: "密码"
-                                placeholderText: window.selectedProfileHasStoredPassword
-                                                 ? "已安全保存；留空将使用已保存密码"
-                                                 : "输入远端账户密码"
-                                echoMode: TextInput.Password
-                                inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData
-                                                  | Qt.ImhNoPredictiveText
-                                field.onAccepted: connectButton.clicked()
+                                spacing: 8
+                                LabeledField {
+                                    id: passwordField
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 90
+                                    dense: window.compactConnectionLayout
+                                    label: "密码"
+                                    placeholderText: window.selectedProfileHasStoredPassword && sessionController.credentialStoreAvailable
+                                                     ? "已安全保存；留空将使用已保存密码"
+                                                     : window.selectedProfileHasStoredPassword && sessionController.nativeKeychain
+                                                       ? "解锁后可使用已保存密码" : "输入远端账户密码"
+                                    echoMode: TextInput.Password
+                                    inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData
+                                                      | Qt.ImhNoPredictiveText
+                                    field.onAccepted: connectButton.clicked()
+                                }
+                                AppButton {
+                                    visible: sessionController.nativeKeychain && !sessionController.credentialStoreAvailable
+                                             && (rememberCheck.checked || window.selectedProfileHasStoredPassword
+                                                 || sessionController.storageMessage.length > 0)
+                                    text: qsTr("恢复密码访问")
+                                    Layout.alignment: Qt.AlignBottom
+                                    compact: true
+                                    onClicked: sessionController.openKeychain()
+                                }
                             }
 
                             LabeledField {
@@ -1160,7 +1178,11 @@ ApplicationWindow {
                                     id: rememberCheck
                                     Layout.fillWidth: true
                                     dense: window.compactConnectionLayout
-                                    text: qsTr("保存此连接和密码")
+                                    text: sessionController.credentialStoreAvailable
+                                          || (sessionController.nativeKeychain && !checked)
+                                          ? qsTr("记住密码")
+                                          : sessionController.nativeKeychain ? qsTr("仅保存连接（需验证）")
+                                                                             : qsTr("仅保存连接（凭据库不可用）")
                                     enabled: !sessionController.credentialBusy
                                 }
                             }
@@ -1441,7 +1463,11 @@ ApplicationWindow {
 
                 Rectangle {
                     id: networkNotice
-                    visible: sessionController.networkMessage.length > 0
+                    Timer {
+                        id: passwordWarning
+                        interval: 6000
+                    }
+                    visible: networkNoticeText.text.length > 0
                     anchors.top: parent.top
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.topMargin: 14
@@ -1456,7 +1482,8 @@ ApplicationWindow {
                         id: networkNoticeText
                         anchors.centerIn: parent
                         width: Math.min(implicitWidth, remoteViewport.width - 60)
-                        text: sessionController.networkMessage
+                        text: [passwordWarning.running ? sessionController.storageMessage : "",
+                               sessionController.networkMessage].filter(Boolean).join("\n")
                         color: "#FFD58A"
                         font.pixelSize: 12
                         font.weight: Font.Medium

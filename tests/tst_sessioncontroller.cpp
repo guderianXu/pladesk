@@ -35,6 +35,9 @@ private slots:
     void restoresInputFocusForEveryConnectionGeneration();
     void stoppedWorkerRejectsActivationAndReleasesPendingIo();
     void queuesRemoteScaleWithDisplayResize();
+    void passwordWriteFailureIsVisible();
+    void credentialRemovalCanRetry();
+    void forwardsCapsLockOnce();
     void mapsAndReleasesBothWindowsKeys();
 
 private:
@@ -61,6 +64,47 @@ void SessionControllerTest::makeConnected(SessionController &controller,
     controller.setActiveHost(QStringLiteral("rdp.example.test"));
     controller.m_framePacer.start(attemptId);
     controller.setState(SessionController::State::Connected);
+}
+
+void SessionControllerTest::credentialRemovalCanRetry()
+{
+    SessionController controller;
+    ConnectionProfile profile;
+    profile.host = QStringLiteral("delete.example.test");
+    profile.username = QStringLiteral("fixture");
+    const auto id = controller.m_profiles.upsert(profile);
+    controller.m_profiles.setHasStoredPassword(id, true);
+    controller.removeProfile(id);
+    QVERIFY(controller.credentialBusy());
+    emit controller.m_credentials.removeFinished(id, controller.m_nextCredentialOperationId,
+                                                 {CredentialStatus::Unavailable, {}, {}});
+    QVERIFY(!controller.credentialBusy());
+    QVERIFY(controller.m_profiles.profile(id)->hasStoredPassword);
+    controller.removeProfile(id);
+    emit controller.m_credentials.removeFinished(id, controller.m_nextCredentialOperationId,
+                                                 {CredentialStatus::Ok, {}, {}});
+    QVERIFY(!controller.credentialBusy());
+    QVERIFY(!controller.m_profiles.profile(id).has_value());
+}
+
+void SessionControllerTest::passwordWriteFailureIsVisible()
+{
+    SessionController controller;
+    makeConnected(controller, 1);
+    ConnectionProfile profile;
+    profile.host = QStringLiteral("rdp.example.test");
+    profile.username = QStringLiteral("test");
+    const auto id = controller.m_profiles.upsert(profile);
+    controller.m_pendingCredentialWrites.insert(15, {id});
+    QSignalSpy warning(&controller, &SessionController::passwordSaveFailed);
+    const CredentialResult failure{CredentialStatus::AccessDenied, {}, {}};
+    emit controller.m_credentials.writeFinished(id, 14, failure);
+    QCOMPARE(warning.size(), 0);
+    emit controller.m_credentials.writeFinished(id, 15, failure);
+    QCOMPARE(warning.size(), 1);
+    QVERIFY(controller.storageMessage().contains(QStringLiteral("解锁")));
+    QVERIFY(!controller.m_profiles.profile(id)->hasStoredPassword);
+    QVERIFY(controller.active());
 }
 
 void SessionControllerTest::reconnectsAndRestoresConnectedState()
@@ -266,6 +310,24 @@ void SessionControllerTest::queuesRemoteScaleWithDisplayResize()
     }
     backend.m_acceptingInput = false;
     backend.m_inputAttemptId = 0;
+}
+
+void SessionControllerTest::forwardsCapsLockOnce()
+{
+    QCOMPARE(FreeRdpBackend::scanCodeForQtKey(Qt::Key_CapsLock), quint32(RDP_SCANCODE_CAPSLOCK));
+    SessionController controller;
+    makeConnected(controller, 506);
+    auto &backend = controller.m_backend;
+    backend.m_inputAttemptId = 506;
+    backend.m_acceptingInput = true;
+    controller.sendKey(Qt::Key_CapsLock, true, false, {});
+    controller.sendKey(Qt::Key_CapsLock, false, true, {});
+    controller.sendKey(Qt::Key_CapsLock, true, true, {});
+    controller.sendKey(Qt::Key_CapsLock, false, false, {});
+    std::lock_guard lock(backend.m_inputMutex);
+    QCOMPARE(backend.m_inputQueue.size(), size_t(2));
+    QVERIFY(backend.m_inputQueue.front().pressed);
+    QVERIFY(!backend.m_inputQueue.back().pressed);
 }
 
 void SessionControllerTest::mapsAndReleasesBothWindowsKeys()

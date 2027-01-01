@@ -137,6 +137,7 @@ private:
     std::atomic_bool m_running = false;
     std::atomic_bool m_acceptingInput = false;
     std::atomic_uint64_t m_inputAttemptId = 0;
+    UINT16 m_toggleStates = 0; // RDP worker only, reset on session activation
     RdpFocusInSender m_focusInSender = &freerdp_input_send_focus_in_event;
     std::atomic_bool m_acceptingFrames = false;
     std::atomic_uint64_t m_frameGeneration = 0;
